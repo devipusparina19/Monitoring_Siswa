@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Assignment;
+use App\Models\Classroom;
 use App\Models\User;
 use App\Services\FonnteService;
 use Illuminate\Http\Request;
@@ -14,11 +16,60 @@ class UserController extends Controller
 
     private const WA_MESSAGE = 'Nomor WhatsApp tidak valid. Contoh: 08123456789.';
 
-    public function index()
-    {
-        $users = User::latest()->paginate(10);
+    /*
+     * Nama kolom di tabel penugasan guru.
+     * SESUAIKAN jika di proyek Anda berbeda.
+     */
+    private const ASSIGN_TEACHER_COLUMN   = 'teacher_id';
+    private const ASSIGN_CLASSROOM_COLUMN = 'classroom_id';
 
-        return view('users.index', compact('users'));
+    /**
+     * Daftar user: bisa disaring berdasarkan peran (tab), kelas, dan kata kunci.
+     */
+    public function index(Request $request)
+    {
+        $role  = in_array($request->query('role'), ['admin', 'guru', 'orang_tua'], true)
+            ? $request->query('role')
+            : null;
+        $kelas = (int) $request->query('kelas') ?: null;
+        $q     = trim((string) $request->query('q'));
+
+        $users = User::query()
+            ->with(['children.classroom'])
+            ->when($role, fn ($query) => $query->where('role', $role))
+            ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
+                $w->where('name', 'like', "%{$q}%")
+                  ->orWhere('email', 'like', "%{$q}%");
+            }))
+            // Filter kelas: guru yang mengajar di kelas itu + orang tua yang anaknya di kelas itu
+            ->when($kelas, fn ($query) => $query->where(function ($w) use ($kelas) {
+                $w->whereIn(
+                    'id',
+                    Assignment::where(self::ASSIGN_CLASSROOM_COLUMN, $kelas)->pluck(self::ASSIGN_TEACHER_COLUMN)
+                )->orWhereHas('children', fn ($c) => $c->where('classroom_id', $kelas));
+            }))
+            ->orderBy('name')
+            ->paginate(15)
+            ->withQueryString();
+
+        // Kelas yang diajar tiap guru (hanya guru yang tampil di halaman ini)
+        $teacherIds = $users->getCollection()->where('role', 'guru')->pluck('id');
+
+        $teacherClasses = Assignment::with('classroom')
+            ->whereIn(self::ASSIGN_TEACHER_COLUMN, $teacherIds)
+            ->get()
+            ->groupBy(self::ASSIGN_TEACHER_COLUMN)
+            ->map(fn ($rows) => $rows->pluck('classroom')->filter()->unique('id')->sortBy('name')->values());
+
+        return view('users.index', [
+            'users'          => $users,
+            'counts'         => User::selectRaw('role, COUNT(*) as total')->groupBy('role')->pluck('total', 'role'),
+            'classrooms'     => Classroom::orderBy('name')->get(),
+            'teacherClasses' => $teacherClasses,
+            'role'           => $role,
+            'kelas'          => $kelas,
+            'q'              => $q,
+        ]);
     }
 
     public function create()

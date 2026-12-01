@@ -8,11 +8,15 @@ use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DevelopmentController;
 use App\Http\Controllers\ParentController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherStudentController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VideoController;
+use App\Http\Controllers\WaLogController;
+use App\Http\Controllers\WaReminderController;
+// use App\Http\Controllers\WaWebhookController; // aktifkan hanya jika mengerjakan fitur C
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -27,6 +31,16 @@ Route::middleware('guest')->group(function () {
         ->name('login.process');
 });
 
+/*
+|--------------------------------------------------------------------------
+| WEBHOOK WHATSAPP (opsional, fitur C)
+| Tidak boleh di dalam middleware auth, karena dipanggil oleh server Fonnte.
+| Jika diaktifkan, kecualikan CSRF di bootstrap/app.php (lihat bagian 6).
+|--------------------------------------------------------------------------
+*/
+// Route::post('/wa/webhook', [WaWebhookController::class, 'handle'])
+//     ->name('wa.webhook');
+
 Route::middleware('auth')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])
@@ -34,6 +48,21 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
+
+    /*
+    |--------------------------------------------------------------------------
+    | PROFIL SAYA (semua peran yang sudah masuk)
+    | Dibuka dari avatar di sidebar / topbar: edit identitas & ganti kata sandi
+    |--------------------------------------------------------------------------
+    */
+    Route::get('/profil', [ProfileController::class, 'edit'])
+        ->name('profile.edit');
+
+    Route::put('/profil', [ProfileController::class, 'updateIdentity'])
+        ->name('profile.update');
+
+    Route::put('/profil/password', [ProfileController::class, 'updatePassword'])
+        ->name('profile.password');
 
     /*
     |--------------------------------------------------------------------------
@@ -58,6 +87,23 @@ Route::middleware('auth')->group(function () {
 
         Route::delete('/penugasan/{assignment}', [AssignmentController::class, 'destroy'])
             ->name('assignments.destroy');
+
+        /* Pengingat WhatsApp untuk guru (diatur admin) */
+        Route::get('/pengingat-wa', [WaReminderController::class, 'index'])
+            ->name('wa-reminders.index');
+
+        Route::post('/pengingat-wa', [WaReminderController::class, 'store'])
+            ->name('wa-reminders.store');
+
+        Route::put('/pengingat-wa/{reminder}', [WaReminderController::class, 'update'])
+            ->name('wa-reminders.update');
+
+        Route::delete('/pengingat-wa/{reminder}', [WaReminderController::class, 'destroy'])
+            ->name('wa-reminders.destroy');
+
+        /* Riwayat pengiriman WhatsApp */
+        Route::get('/riwayat-wa', [WaLogController::class, 'index'])
+            ->name('wa-logs.index');
     });
 
     /*

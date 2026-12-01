@@ -204,11 +204,27 @@
             border-radius: 0 4px 4px 0; background: var(--sky);
         }
 
-        .menu-link:focus-visible, .logout-btn:focus-visible, .mobile-menu-btn:focus-visible { outline: 3px solid rgba(191, 217, 238, .85); outline-offset: 2px; }
+        .menu-link:focus-visible,
+        .logout-btn:focus-visible,
+        .profile-link:focus-visible,
+        .mobile-menu-btn:focus-visible { outline: 3px solid rgba(191, 217, 238, .85); outline-offset: 2px; }
 
+        /* ---------- Kotak pengguna (profil bisa diklik) ---------- */
         .sidebar-user { position: relative; z-index: 1; padding: 14px 16px 18px; border-top: 1px solid rgba(255, 255, 255, .09); }
         .sidebar-user-box { padding: 14px; border-radius: var(--r-md); background: rgba(255, 255, 255, .07); }
         .sidebar-user-info { display: flex; align-items: center; gap: 12px; }
+
+        .profile-link {
+            padding: 8px; margin: -8px; border-radius: 12px;
+            text-decoration: none; color: inherit; cursor: pointer;
+            transition: background-color var(--t-fast) ease;
+        }
+        .profile-link:hover  { background: rgba(255, 255, 255, .09); color: inherit; }
+        .profile-link.active { background: rgba(255, 255, 255, .14); }
+        .profile-link .sidebar-user-text { flex: 1; min-width: 0; }
+        .profile-link .chev { flex: 0 0 auto; font-size: 18px; color: rgba(255, 255, 255, .6); transition: transform var(--t-fast) ease; }
+        .profile-link:hover .chev { transform: translateX(3px); }
+        .profile-edit { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 600; color: var(--sky); }
 
         .sidebar-avatar {
             width: 50px; height: 50px; flex: 0 0 50px; display: grid; place-items: center;
@@ -218,7 +234,7 @@
         .sidebar-user-role { margin-top: 1px; font-size: 14.5px; color: rgba(255, 255, 255, .68); }
 
         .logout-btn {
-            width: 100%; min-height: 52px; margin-top: 12px;
+            width: 100%; min-height: 52px; margin-top: 18px;
             display: flex; align-items: center; justify-content: center; gap: 8px;
             border: 1px solid rgba(255, 255, 255, .22); border-radius: 12px;
             background: transparent; color: var(--white);
@@ -282,12 +298,16 @@
         }
 
         /* Avatar topbar hanya muncul di HP/tablet, karena di desktop
-           nama & peran sudah tampil di sidebar (tidak ditampilkan dua kali). */
+           nama & peran sudah tampil di sidebar (tidak ditampilkan dua kali).
+           Sekarang berupa tautan ke halaman profil. */
         .header-avatar {
             display: none; width: 44px; height: 44px; place-items: center;
             border-radius: 50%; background: linear-gradient(135deg, var(--navy), var(--blue));
             color: var(--white); font-size: 17px; font-weight: 800;
+            text-decoration: none; transition: transform var(--t-fast) ease, box-shadow var(--t-fast) ease;
         }
+        .header-avatar:hover  { color: var(--white); box-shadow: 0 6px 16px rgba(23, 54, 93, .3); }
+        .header-avatar:active { transform: scale(.94); }
 
         .content-area { position: relative; z-index: 1; flex: 1; width: 100%; padding: 38px 44px 48px; }
         .content-wrapper { width: 100%; max-width: 1560px; margin: 0 auto; }
@@ -676,9 +696,27 @@
     $showWelcome = request()->routeIs('dashboard') && ! $__env->hasSection('no_welcome');
 
     /*
+     * Halaman Data User punya tiga tampilan di sidebar: semua user, guru, dan orang tua.
+     * Ketiganya memakai route users.index dengan filter ?role=..., jadi status aktifnya
+     * ditentukan dari ?role atau (di halaman edit) dari peran user yang sedang diedit.
+     */
+    $userPage = request()->routeIs('users.*');
+    $roleHint = request()->query('role');
+    $roleHint = (is_string($roleHint) && in_array($roleHint, ['admin', 'guru', 'orang_tua'], true)) ? $roleHint : null;
+
+    $editedUser = request()->route('user');
+    if (! $roleHint && $editedUser instanceof \App\Models\User) {
+        $roleHint = $editedUser->role;
+    }
+
+    $onGuru   = $userPage && $roleHint === 'guru';
+    $onParent = $userPage && $roleHint === 'orang_tua';
+    $onUsers  = $userPage && ! $onGuru && ! $onParent;
+
+    /*
      * Struktur menu. Route, nama route, dan hak akses per role
      * sama seperti sebelumnya, hanya dikelompokkan agar lebih jelas.
-     * Format item: [route, pola aktif, ikon, label]
+     * Format item: [route, pola aktif, ikon, label, parameter route (opsional), status aktif (opsional)]
      */
     $groups = [];
 
@@ -686,9 +724,14 @@
         ['dashboard', 'dashboard', 'bi-grid-1x2-fill', 'Dashboard'],
     ]];
 
-        if ($role === 'admin') {
-        $groups[] = ['label' => 'Pengelolaan', 'items' => [
-            ['users.index', 'users.*', 'bi-people-fill', 'Data User'],
+    if ($role === 'admin') {
+        $groups[] = ['label' => 'Pengguna', 'items' => [
+            ['users.index', 'users.*', 'bi-person-lines-fill', 'Data User', [], $onUsers],
+            ['users.index', 'users.*', 'bi-person-workspace', 'Data Guru', ['role' => 'guru'], $onGuru],
+            ['users.index', 'users.*', 'bi-people-fill', 'Data Orang Tua', ['role' => 'orang_tua'], $onParent],
+        ]];
+
+        $groups[] = ['label' => 'Akademik', 'items' => [
             ['students.index', 'students.*', 'bi-mortarboard-fill', 'Data Siswa'],
             ['classrooms.index', 'classrooms.*', 'bi-building-fill', 'Data Kelas'],
             ['subjects.index', 'subjects.*', 'bi-journal-bookmark-fill', 'Mata Pelajaran'],
@@ -714,11 +757,15 @@
     $menu = [];
     foreach ($groups as $group) {
         $items = [];
-        foreach ($group['items'] as [$routeName, $pattern, $icon, $label]) {
+        foreach ($group['items'] as $entry) {
+            [$routeName, $pattern, $icon, $label] = $entry;
+            $params   = $entry[4] ?? [];     // parameter route, mis. ['role' => 'guru']
+            $override = $entry[5] ?? null;   // true/false = status aktif ditentukan sendiri
+
             if (Route::has($routeName)) {
                 $items[] = [
-                    'href'   => route($routeName),
-                    'active' => request()->routeIs($pattern),
+                    'href'   => route($routeName, $params),
+                    'active' => $override ?? request()->routeIs($pattern),
                     'icon'   => $icon,
                     'label'  => $label,
                 ];
@@ -802,21 +849,30 @@
 
         </nav>
 
-        {{-- USER --}}
+        {{-- USER: avatar + nama bisa diklik menuju halaman profil --}}
         <div class="sidebar-user">
 
             <div class="sidebar-user-box">
 
-                <div class="sidebar-user-info">
+                <a
+                    href="{{ route('profile.edit') }}"
+                    class="sidebar-user-info profile-link {{ request()->routeIs('profile.*') ? 'active' : '' }}"
+                    aria-label="Buka profil saya, untuk mengubah identitas dan kata sandi"
+                    title="Edit profil &amp; kata sandi"
+                    @if(request()->routeIs('profile.*')) aria-current="page" @endif
+                >
 
                     <div class="sidebar-avatar" aria-hidden="true">{{ $initial }}</div>
 
-                    <div>
+                    <div class="sidebar-user-text">
                         <div class="sidebar-user-name">{{ $authUser->name }}</div>
                         <div class="sidebar-user-role">{{ $roleLabel }}</div>
+                        <span class="profile-edit">Edit profil &amp; kata sandi</span>
                     </div>
 
-                </div>
+                    <i class="bi bi-chevron-right chev" aria-hidden="true"></i>
+
+                </a>
 
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
@@ -888,8 +944,8 @@
                     <span id="headerDate">{{ date('d-m-Y') }}</span>
                 </span>
 
-                {{-- Hanya tampil di HP/tablet (di desktop identitas pengguna ada di sidebar) --}}
-                <div class="header-avatar" aria-hidden="true">{{ $initial }}</div>
+                {{-- Hanya tampil di HP/tablet (di desktop identitas pengguna ada di sidebar). Bisa diklik menuju profil. --}}
+                <a href="{{ route('profile.edit') }}" class="header-avatar" aria-label="Profil saya" title="Profil saya">{{ $initial }}</a>
 
             </div>
 
@@ -1029,7 +1085,7 @@
         sidebarEl.classList.contains('show') ? closeSidebar() : openSidebar();
     }
 
-    // Tutup drawer setelah memilih menu di HP
+    // Tutup drawer setelah memilih menu atau profil di HP
     document.querySelectorAll('.sidebar a').forEach(function (link) {
         link.addEventListener('click', function () {
             if (window.innerWidth <= 991) { closeSidebar(); }
