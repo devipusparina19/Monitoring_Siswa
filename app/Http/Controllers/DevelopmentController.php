@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Classroom;
 use App\Models\Development;
+use App\Models\Guru;
 use App\Models\Student;
 use App\Models\Subject;
-use App\Models\User;
+use App\Models\TeacherAssignment;
 use App\Services\ParentNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,7 @@ class DevelopmentController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        $guru = $user->guru;
 
         $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -50,12 +52,19 @@ class DevelopmentController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        $classroomIds = $guru
+            ? TeacherAssignment::where('teacher_id', $guru->id)
+                ->distinct()
+                ->pluck('classroom_id')
+            : collect();
+
         return view('developments.index', [
             'developments' => $developments,
-            'classrooms' => Classroom::whereIn('id', $user->assignedClassroomIds())
-                ->orderBy('name')->get(),
+            'classrooms' => Classroom::whereIn('id', $classroomIds)
+                ->orderBy('name')
+                ->get(),
             'subjects' => Subject::orderBy('name')->get(),
-            'teachers' => User::where('role', 'guru')->orderBy('name')->get(),
+            'teachers' => Guru::orderBy('nama')->get(),
         ]);
     }
 
@@ -72,7 +81,19 @@ class DevelopmentController extends Controller
 
         Gate::authorize('view', $student);
 
-        $subjects = $request->user()->subjectsFor($student);
+        $guru = $request->user()->guru;
+
+        abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
+
+        $subjects = TeacherAssignment::where('teacher_id', $guru->id)
+            ->where('classroom_id', $student->classroom_id)
+            ->where('type', 'subject')
+            ->with('subject')
+            ->get()
+            ->pluck('subject')
+            ->filter()
+            ->unique('id')
+            ->values();
 
         if ($subjects->isEmpty()) {
             return redirect()
@@ -96,22 +117,30 @@ class DevelopmentController extends Controller
         ]);
 
         $user = $request->user();
+        $guru = $user->guru;
+
+        abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
+
         $student = Student::with('classroom')->findOrFail($data['student_id']);
 
-        // Kewenangan diperiksa di backend: siswa + mata pelajaran
+        $hasAssignment = TeacherAssignment::where('teacher_id', $guru->id)
+            ->where('classroom_id', $student->classroom_id)
+            ->where('subject_id', $data['subject_id'])
+            ->where('type', 'subject')
+            ->exists();
+
         abort_unless(
-            $user->canMonitor($student, (int) $data['subject_id']),
+            $hasAssignment,
             403,
             'Anda tidak berwenang memonitor siswa atau mata pelajaran ini.'
         );
 
         $subject = Subject::findOrFail($data['subject_id']);
 
-        // Data utama disimpan lebih dulu di dalam transaction
-        $development = DB::transaction(function () use ($data, $user, $subject) {
+        $development = DB::transaction(function () use ($data, $guru, $subject) {
             return Development::create([
                 'student_id' => $data['student_id'],
-                'teacher_id' => $user->id,
+                'teacher_id' => $guru->id,
                 'subject_id' => $subject->id,
                 'subject' => $subject->name,
                 'monitoring_date' => $data['monitoring_date'],
@@ -122,7 +151,8 @@ class DevelopmentController extends Controller
             ]);
         });
 
-        // WhatsApp dikirim setelah data tersimpan; kegagalan tidak membatalkan data
+        // WhatsApp dikirim setelah data tersimpan.
+        // Kegagalan pengiriman tidak membatalkan data monitoring.
         $summary = $notifier->notify(
             $student,
             'development',
@@ -143,7 +173,19 @@ class DevelopmentController extends Controller
 
         $development->load('student.classroom');
 
-        $subjects = $request->user()->subjectsFor($development->student);
+        $guru = $request->user()->guru;
+
+        abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
+
+        $subjects = TeacherAssignment::where('teacher_id', $guru->id)
+            ->where('classroom_id', $development->student->classroom_id)
+            ->where('type', 'subject')
+            ->with('subject')
+            ->get()
+            ->pluck('subject')
+            ->filter()
+            ->unique('id')
+            ->values();
 
         return view('developments.edit', compact('development', 'subjects'));
     }
@@ -152,7 +194,6 @@ class DevelopmentController extends Controller
     {
         Gate::authorize('update', $development);
 
-        // Siswa tidak dapat dipindahkan agar catatan tidak tertukar antar-siswa
         $data = $request->validate([
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
             'monitoring_date' => ['required', 'date', 'before_or_equal:today'],
@@ -162,8 +203,20 @@ class DevelopmentController extends Controller
             'suggestion' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $guru = $request->user()->guru;
+
+        abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
+
+        $development->loadMissing('student');
+
+        $hasAssignment = TeacherAssignment::where('teacher_id', $guru->id)
+            ->where('classroom_id', $development->student->classroom_id)
+            ->where('subject_id', $data['subject_id'])
+            ->where('type', 'subject')
+            ->exists();
+
         abort_unless(
-            $request->user()->canMonitor($development->student, (int) $data['subject_id']),
+            $hasAssignment,
             403,
             'Anda tidak berwenang untuk mata pelajaran ini.'
         );

@@ -11,16 +11,19 @@ return new class extends Migration
         Schema::create('student_parent', function (Blueprint $table) {
             $table->id();
 
+            // Relasi ke data siswa
             $table->foreignId('student_id')
                 ->constrained('students')
                 ->cascadeOnDelete();
 
+            // Relasi ke profil orang tua
             $table->foreignId('parent_id')
-                ->constrained('users')
+                ->constrained('orang_tuas')
                 ->cascadeOnDelete();
 
             $table->timestamps();
 
+            // Mencegah orang tua yang sama terhubung dua kali ke siswa
             $table->unique(['student_id', 'parent_id']);
         });
     }

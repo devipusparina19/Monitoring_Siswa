@@ -17,23 +17,27 @@ class Video extends Model
         'description',
     ];
 
+    /* ---------- Relasi Siswa ---------- */
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
     }
 
+    /* ---------- Relasi Guru ---------- */
+
     public function teacher(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'teacher_id');
+        return $this->belongsTo(Guru::class, 'teacher_id');
     }
 
-    // ID video yang aman dipakai di iframe
+    /* ---------- ID Video YouTube ---------- */
+
     public function getYoutubeIdAttribute(): ?string
     {
         return $this->youtube_video_id ?: self::extractYoutubeId($this->youtube_url);
     }
 
-    // Mengambil ID 11 karakter dari URL YouTube yang sah; selain itu mengembalikan null
     public static function extractYoutubeId(?string $url): ?string
     {
         if (!$url) {
@@ -72,6 +76,8 @@ class Video extends Model
             }
         }
 
-        return ($id && preg_match('/^[A-Za-z0-9_-]{11}$/', $id)) ? $id : null;
+        return ($id && preg_match('/^[A-Za-z0-9_-]{11}$/', $id))
+            ? $id
+            : null;
     }
 }

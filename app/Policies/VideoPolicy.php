@@ -9,7 +9,13 @@ class VideoPolicy
 {
     public function delete(User $user, Video $video): bool
     {
-        return $user->isTeacher()
-            && $video->teacher_id === $user->id;
+        if (!$user->isTeacher()) {
+            return false;
+        }
+
+        $guru = $user->guru;
+
+        return $guru !== null
+            && (int) $video->teacher_id === (int) $guru->id;
     }
 }

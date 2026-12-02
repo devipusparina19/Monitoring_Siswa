@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -7,6 +8,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DevelopmentController;
+use App\Http\Controllers\GuruController;
+use App\Http\Controllers\OrangTuaController;
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentController;
@@ -16,11 +19,17 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\VideoController;
 use App\Http\Controllers\WaLogController;
 use App\Http\Controllers\WaReminderController;
-// use App\Http\Controllers\WaWebhookController; // aktifkan hanya jika mengerjakan fitur C
+// use App\Http\Controllers\WaWebhookController;
 
 Route::get('/', function () {
     return redirect()->route('login');
 });
+
+/*
+|--------------------------------------------------------------------------
+| LOGIN
+|--------------------------------------------------------------------------
+*/
 
 Route::middleware('guest')->group(function () {
 
@@ -33,13 +42,18 @@ Route::middleware('guest')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| WEBHOOK WHATSAPP (opsional, fitur C)
-| Tidak boleh di dalam middleware auth, karena dipanggil oleh server Fonnte.
-| Jika diaktifkan, kecualikan CSRF di bootstrap/app.php (lihat bagian 6).
+| WEBHOOK WHATSAPP (OPSIONAL)
 |--------------------------------------------------------------------------
 */
+
 // Route::post('/wa/webhook', [WaWebhookController::class, 'handle'])
 //     ->name('wa.webhook');
+
+/*
+|--------------------------------------------------------------------------
+| SEMUA PENGGUNA YANG SUDAH LOGIN
+|--------------------------------------------------------------------------
+*/
 
 Route::middleware('auth')->group(function () {
 
@@ -51,10 +65,10 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | PROFIL SAYA (semua peran yang sudah masuk)
-    | Dibuka dari avatar di sidebar / topbar: edit identitas & ganti kata sandi
+    | PROFIL SAYA
     |--------------------------------------------------------------------------
     */
+
     Route::get('/profil', [ProfileController::class, 'edit'])
         ->name('profile.edit');
 
@@ -69,15 +83,41 @@ Route::middleware('auth')->group(function () {
     | ADMIN
     |--------------------------------------------------------------------------
     */
+
     Route::middleware('role:admin')->group(function () {
 
-        Route::resource('users', UserController::class)->except(['show']);
+        // AKUN LOGIN
+        Route::resource('users', UserController::class)
+            ->except(['show']);
 
-        Route::resource('students', StudentController::class)->except(['show']);
+        // DATA GURU
+        Route::resource('gurus', GuruController::class)
+            ->except(['show']);
 
-        Route::resource('classrooms', ClassroomController::class)->except(['show']);
+        // DATA ORANG TUA
+        Route::resource('orang-tua', OrangTuaController::class)
+            ->except(['show'])
+            ->parameters([
+                'orang-tua' => 'orangTua',
+            ]);
 
-        Route::resource('subjects', SubjectController::class)->except(['show']);
+        // DATA SISWA
+        Route::resource('students', StudentController::class)
+            ->except(['show']);
+
+        // DATA KELAS
+        Route::resource('classrooms', ClassroomController::class)
+            ->except(['show']);
+
+        // DATA MATA PELAJARAN
+        Route::resource('subjects', SubjectController::class)
+            ->except(['show']);
+
+        /*
+        |--------------------------------------------------------------------------
+        | PENUGASAN GURU
+        |--------------------------------------------------------------------------
+        */
 
         Route::get('/penugasan', [AssignmentController::class, 'index'])
             ->name('assignments.index');
@@ -88,7 +128,12 @@ Route::middleware('auth')->group(function () {
         Route::delete('/penugasan/{assignment}', [AssignmentController::class, 'destroy'])
             ->name('assignments.destroy');
 
-        /* Pengingat WhatsApp untuk guru (diatur admin) */
+        /*
+        |--------------------------------------------------------------------------
+        | PENGINGAT WHATSAPP
+        |--------------------------------------------------------------------------
+        */
+
         Route::get('/pengingat-wa', [WaReminderController::class, 'index'])
             ->name('wa-reminders.index');
 
@@ -101,7 +146,12 @@ Route::middleware('auth')->group(function () {
         Route::delete('/pengingat-wa/{reminder}', [WaReminderController::class, 'destroy'])
             ->name('wa-reminders.destroy');
 
-        /* Riwayat pengiriman WhatsApp */
+        /*
+        |--------------------------------------------------------------------------
+        | RIWAYAT WHATSAPP
+        |--------------------------------------------------------------------------
+        */
+
         Route::get('/riwayat-wa', [WaLogController::class, 'index'])
             ->name('wa-logs.index');
     });
@@ -111,6 +161,7 @@ Route::middleware('auth')->group(function () {
     | GURU
     |--------------------------------------------------------------------------
     */
+
     Route::middleware('role:guru')->group(function () {
 
         Route::get('/siswa-saya', [TeacherStudentController::class, 'index'])
@@ -131,9 +182,9 @@ Route::middleware('auth')->group(function () {
     | ORANG TUA
     |--------------------------------------------------------------------------
     */
+
     Route::middleware('role:orang_tua')->group(function () {
 
-        // Nama route disamakan dengan yang sudah dipakai layout & dashboard orang tua
         Route::get('/anak/{student}', [ParentController::class, 'show'])
             ->name('parent.child');
     });

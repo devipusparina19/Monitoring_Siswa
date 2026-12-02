@@ -28,8 +28,12 @@
                 <span class="chip"><i class="bi bi-building" aria-hidden="true"></i> Kelas {{ $student->classroom?->name ?? '-' }}</span>
                 <span class="chip"><i class="bi bi-hash" aria-hidden="true"></i> NIS {{ $student->nis }}</span>
                 <span class="chip"><i class="bi bi-person" aria-hidden="true"></i> {{ $student->gender === 'L' ? 'Laki-laki' : 'Perempuan' }}</span>
+
                 @if($student->classroom?->homeroomAssignment?->teacher)
-                    <span class="chip"><i class="bi bi-person-badge" aria-hidden="true"></i> Wali: {{ $student->classroom->homeroomAssignment->teacher->name }}</span>
+                    <span class="chip">
+                        <i class="bi bi-person-badge" aria-hidden="true"></i>
+                        Wali: {{ $student->classroom->homeroomAssignment->teacher->nama }}
+                    </span>
                 @endif
             </div>
         </div>
@@ -41,6 +45,7 @@
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
             Input Monitoring
         </a>
+
         <a href="{{ route('videos.create', ['student' => $student->id]) }}" class="btn btn-outline-light">
             <i class="bi bi-play-circle" aria-hidden="true"></i>
             Rekomendasi Video
@@ -49,10 +54,9 @@
 
 </section>
 
-
 <div class="row g-4">
 
-    {{-- ============ KOLOM UTAMA ============ --}}
+    {{-- KOLOM UTAMA --}}
     <div class="col-12 col-lg-8">
 
         <h3 class="panel-title">Riwayat Monitoring</h3>
@@ -64,6 +68,7 @@
                     <div class="empty-icon" aria-hidden="true"><i class="bi bi-clipboard-x"></i></div>
                     <h3>Belum ada catatan monitoring</h3>
                     <p>Catat perkembangan belajar pertama {{ $student->name }}.</p>
+
                     <a href="{{ route('developments.create', ['student' => $student->id]) }}" class="btn btn-primary">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i>
                         Input Monitoring
@@ -84,8 +89,9 @@
                             <div class="tl-head">
                                 <div>
                                     <div class="tl-date">{{ $item->monitoring_date->locale('id')->translatedFormat('d F Y') }}</div>
-                                    <div class="tl-by">oleh {{ $item->teacher?->name ?? 'Guru' }}</div>
+                                    <div class="tl-by">oleh {{ $item->teacher?->nama ?? 'Guru' }}</div>
                                 </div>
+
                                 <span class="badge text-bg-primary">{{ $item->subject }}</span>
                             </div>
 
@@ -109,7 +115,7 @@
                                 </div>
                             @endif
 
-                            @if($item->teacher_id === auth()->id())
+                            @if($item->teacher_id === auth()->user()->guru?->id)
                                 <div class="mt-3">
                                     <a href="{{ route('developments.edit', $item) }}" class="btn btn-secondary btn-sm">
                                         <i class="bi bi-pencil-square" aria-hidden="true"></i>
@@ -135,8 +141,7 @@
 
     </div>
 
-
-    {{-- ============ KOLOM SAMPING ============ --}}
+    {{-- KOLOM SAMPING --}}
     <div class="col-12 col-lg-4">
 
         <div class="mini-stats mb-4">
@@ -144,10 +149,12 @@
                 <span class="v">{{ $developmentCount }}</span>
                 <span class="l">Catatan monitoring</span>
             </div>
+
             <div class="mini-stat">
                 <span class="v">{{ $videoCount }}</span>
                 <span class="l">Video rekomendasi</span>
             </div>
+
             <div class="mini-stat">
                 <span class="v" style="font-size:1.05rem">{{ $lastDate ? \Illuminate\Support\Carbon::parse($lastDate)->locale('id')->translatedFormat('d M Y') : '-' }}</span>
                 <span class="l">Monitoring terakhir</span>
@@ -157,6 +164,7 @@
         <div class="card mb-4">
             <div class="card-body">
                 <h3 class="panel-title">Aktivitas 6 Bulan Terakhir</h3>
+
                 <div class="mini-bars" role="img" aria-label="Jumlah catatan monitoring per bulan">
                     @foreach($activity as $row)
                         <div class="mini-bar">
@@ -200,8 +208,9 @@
                     <div class="side-list-item">
                         <div class="min-w-0">
                             <strong>{{ $video->title }}</strong>
-                            <small>{{ $video->material }} · {{ $video->teacher?->name ?? '-' }}</small>
+                            <small>{{ $video->material }} · {{ $video->teacher?->nama ?? '-' }}</small>
                         </div>
+
                         <small class="text-nowrap">{{ $video->created_at->format('d-m-Y') }}</small>
                     </div>
                 @empty

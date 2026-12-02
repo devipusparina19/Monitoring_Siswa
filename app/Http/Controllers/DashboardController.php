@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Classroom;
 use App\Models\Development;
+use App\Models\Guru;
+use App\Models\OrangTua;
 use App\Models\Student;
-use App\Models\User;
+use App\Models\TeacherAssignment;
 use App\Models\Video;
 
 class DashboardController extends Controller
@@ -14,31 +16,50 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
+        // Dashboard Admin
         if ($user->role === 'admin') {
             return view('dashboard.admin', [
                 'studentCount' => Student::count(),
-                'teacherCount' => User::where('role', 'guru')->count(),
-                'parentCount' => User::where('role', 'orang_tua')->count(),
+                'teacherCount' => Guru::count(),
+                'parentCount' => OrangTua::count(),
                 'developmentCount' => Development::count(),
                 'classroomCount' => Classroom::count(),
             ]);
         }
 
+        // Dashboard Guru
         if ($user->role === 'guru') {
+            $guru = $user->guru;
+
+            abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
+
+            $classroomIds = TeacherAssignment::where('teacher_id', $guru->id)
+                ->distinct()
+                ->pluck('classroom_id');
+
+            $students = Student::whereIn('classroom_id', $classroomIds);
+
             return view('dashboard.guru', [
-                'studentCount' => $user->accessibleStudents()->count(),
-                'developmentCount' => Development::where('teacher_id', $user->id)->count(),
-                'videoCount' => Video::where('teacher_id', $user->id)->count(),
+                'studentCount' => (clone $students)->count(),
+
+                'developmentCount' => Development::where('teacher_id', $guru->id)
+                    ->count(),
+
+                'videoCount' => Video::where('teacher_id', $guru->id)
+                    ->count(),
+
                 'developments' => Development::with('student')
-                    ->where('teacher_id', $user->id)
+                    ->where('teacher_id', $guru->id)
                     ->whereHas('student')
                     ->latest('monitoring_date')
                     ->take(10)
                     ->get(),
-                'assignments' => $user->assignments()
+
+                'assignments' => $guru->assignments()
                     ->with(['classroom', 'subject'])
                     ->get(),
-                'students' => $user->accessibleStudents()
+
+                'students' => (clone $students)
                     ->with('classroom')
                     ->orderBy('name')
                     ->limit(8)
@@ -46,7 +67,12 @@ class DashboardController extends Controller
             ]);
         }
 
-        $children = $user->children()
+        // Dashboard Orang Tua
+        $orangTua = $user->orangTua;
+
+        abort_unless($orangTua, 403, 'Profil orang tua tidak ditemukan.');
+
+        $children = $orangTua->children()
             ->with([
                 'classroom',
                 'developments' => function ($query) {

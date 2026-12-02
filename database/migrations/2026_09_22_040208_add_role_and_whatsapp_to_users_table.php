@@ -12,20 +12,13 @@ return new class extends Migration
             $table->string('role')
                 ->default('orang_tua')
                 ->after('password');
-
-            $table->string('whatsapp', 20)
-                ->nullable()
-                ->after('role');
         });
     }
 
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn([
-                'role',
-                'whatsapp'
-            ]);
+            $table->dropColumn('role');
         });
     }
 };

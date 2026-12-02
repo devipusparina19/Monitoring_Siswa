@@ -4,23 +4,34 @@ namespace App\Http\Controllers;
 
 use App\Models\Classroom;
 use App\Models\Development;
+use App\Models\Guru;
 use App\Models\Student;
+use App\Models\TeacherAssignment;
 use App\Models\Video;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class TeacherStudentController extends Controller
 {
+    /**
+     * Menampilkan siswa yang dapat diakses oleh guru.
+     */
     public function index(Request $request)
     {
-        $user = $request->user();
-
         $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'classroom_id' => ['nullable', 'integer'],
+            'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
         ]);
 
-        $students = $user->accessibleStudents()
+        $guru = $this->getGuru($request);
+
+        $classroomIds = TeacherAssignment::where('teacher_id', $guru->id)
+            ->pluck('classroom_id')
+            ->unique()
+            ->values();
+
+        $students = Student::query()
+            ->whereIn('classroom_id', $classroomIds)
             ->with('classroom')
             ->when($request->q, function ($query, $term) {
                 $query->where(function ($w) use ($term) {
@@ -28,35 +39,66 @@ class TeacherStudentController extends Controller
                         ->orWhere('nis', 'like', "%{$term}%");
                 });
             })
-            ->when($request->classroom_id, fn ($q, $v) => $q->where('classroom_id', $v))
+            ->when(
+                $request->classroom_id,
+                fn ($query, $value) => $query->where('classroom_id', $value)
+            )
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
 
-        $classrooms = Classroom::whereIn('id', $user->assignedClassroomIds())
+        $classrooms = Classroom::whereIn('id', $classroomIds)
             ->orderBy('name')
             ->get();
 
-        return view('teacher.students.index', compact('students', 'classrooms'));
+        return view('teacher.students.index', compact(
+            'students',
+            'classrooms'
+        ));
     }
 
+    /**
+     * Menampilkan detail perkembangan siswa.
+     */
     public function show(Request $request, Student $student)
     {
         Gate::authorize('view', $student);
 
-        $user = $request->user();
+        $guru = $this->getGuru($request);
 
         $student->load('classroom.homeroomAssignment.teacher');
 
-        $subjects = $user->subjectsFor($student);
-        $isHomeroom = in_array($student->classroom_id, $user->homeroomClassroomIds());
+        $assignments = TeacherAssignment::where('teacher_id', $guru->id)
+            ->where('classroom_id', $student->classroom_id)
+            ->with('subject')
+            ->get();
 
-        // Wali kelas melihat semua catatan siswa; guru mapel hanya catatannya sendiri
+        $isHomeroom = $assignments->contains(
+            fn ($assignment) => $assignment->type === 'homeroom'
+        );
+
+        $subjects = $assignments
+            ->where('type', 'subject')
+            ->pluck('subject')
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        /*
+         * Wali kelas dapat melihat seluruh catatan siswa.
+         * Guru mata pelajaran hanya melihat catatannya sendiri.
+         */
         $devBase = Development::where('student_id', $student->id)
-            ->when(!$isHomeroom, fn ($q) => $q->where('teacher_id', $user->id));
+            ->when(
+                ! $isHomeroom,
+                fn ($query) => $query->where('teacher_id', $guru->id)
+            );
 
         $videoBase = Video::where('student_id', $student->id)
-            ->when(!$isHomeroom, fn ($q) => $q->where('teacher_id', $user->id));
+            ->when(
+                ! $isHomeroom,
+                fn ($query) => $query->where('teacher_id', $guru->id)
+            );
 
         $developmentCount = (clone $devBase)->count();
         $videoCount = (clone $videoBase)->count();
@@ -77,7 +119,11 @@ class TeacherStudentController extends Controller
 
         $activity = Development::activityByMonth(
             (clone $devBase)
-                ->where('monitoring_date', '>=', now()->subMonths(5)->startOfMonth()->toDateString())
+                ->where(
+                    'monitoring_date',
+                    '>=',
+                    now()->subMonths(5)->startOfMonth()->toDateString()
+                )
                 ->get(['monitoring_date'])
         );
 
@@ -92,5 +138,21 @@ class TeacherStudentController extends Controller
             'lastDate',
             'activity'
         ));
+    }
+
+    /**
+     * Mengambil profil guru dari akun yang sedang login.
+     */
+    private function getGuru(Request $request): Guru
+    {
+        $guru = $request->user()->guru;
+
+        abort_if(
+            ! $guru,
+            403,
+            'Akun ini belum memiliki profil guru.'
+        );
+
+        return $guru;
     }
 }

@@ -11,6 +11,7 @@ class SendWhatsAppMessage implements ShouldQueue
     use Queueable;
 
     public int $tries = 3;
+
     public array $backoff = [60, 300];
 
     public function __construct(
@@ -21,6 +22,14 @@ class SendWhatsAppMessage implements ShouldQueue
 
     public function handle(WhatsAppService $wa): void
     {
-        $wa->send($this->phone, $this->message, $this->type);
+        if (empty($this->phone)) {
+            return;
+        }
+
+        $wa->send(
+            $this->phone,
+            $this->message,
+            $this->type
+        );
     }
 }

@@ -7,12 +7,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Subject extends Model
 {
-    protected $fillable = ['name'];
+    protected $fillable = [
+        'name',
+    ];
+
+    /* ---------- Relasi Penugasan Guru ---------- */
 
     public function assignments(): HasMany
     {
         return $this->hasMany(TeacherAssignment::class);
     }
+
+    /* ---------- Relasi Monitoring ---------- */
 
     public function developments(): HasMany
     {

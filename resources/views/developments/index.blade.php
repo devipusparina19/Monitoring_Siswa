@@ -64,7 +64,7 @@
             <select id="teacher_id" name="teacher_id" class="form-select">
                 <option value="">Semua guru</option>
                 @foreach($teachers as $teacher)
-                    <option value="{{ $teacher->id }}" @selected(request('teacher_id') == $teacher->id)>{{ $teacher->name }}</option>
+                    <option value="{{ $teacher->id }}" @selected(request('teacher_id') == $teacher->id)>{{ $teacher->nama }}</option>
                 @endforeach
             </select>
         </div>
@@ -84,6 +84,7 @@
                 <i class="bi bi-funnel" aria-hidden="true"></i>
                 Terapkan
             </button>
+
             @if(request()->hasAny(['q', 'classroom_id', 'subject_id', 'teacher_id', 'date_from', 'date_to']))
                 <a href="{{ route('developments.index') }}" class="btn btn-secondary">Reset</a>
             @endif
@@ -97,6 +98,7 @@
             <div class="empty-icon" aria-hidden="true"><i class="bi bi-clipboard-x"></i></div>
             <h3>Tidak ada data monitoring</h3>
             <p>Ubah filter, atau pilih siswa untuk membuat catatan baru.</p>
+
             <a href="{{ route('teacher.students.index') }}" class="btn btn-primary">
                 <i class="bi bi-people-fill" aria-hidden="true"></i>
                 Pilih Siswa
@@ -135,15 +137,22 @@
                                 </div>
                             </td>
 
-                            <td data-label="Mapel"><span class="badge text-bg-primary">{{ $item->subject }}</span></td>
+                            <td data-label="Mapel">
+                                <span class="badge text-bg-primary">{{ $item->subject }}</span>
+                            </td>
 
-                            <td data-label="Guru"><span class="cell-muted">{{ $item->teacher?->name ?? '-' }}</span></td>
+                            <td data-label="Guru">
+                                <span class="cell-muted">{{ $item->teacher?->nama ?? '-' }}</span>
+                            </td>
 
-                            <td data-label="Perkembangan"><span class="cell-muted">{{ \Illuminate\Support\Str::limit($item->development, 80) }}</span></td>
+                            <td data-label="Perkembangan">
+                                <span class="cell-muted">{{ \Illuminate\Support\Str::limit($item->development, 80) }}</span>
+                            </td>
 
                             <td class="cell-actions" data-label="Aksi">
                                 <div class="actions">
-                                    @if($item->teacher_id === auth()->id())
+
+                                    @if($item->teacher_id === auth()->user()->guru?->id)
 
                                         <a href="{{ route('developments.edit', $item) }}" class="btn btn-secondary btn-sm" aria-label="Edit monitoring {{ $item->student?->name }}">
                                             <i class="bi bi-pencil-square" aria-hidden="true"></i>
@@ -153,6 +162,7 @@
                                         <form action="{{ route('developments.destroy', $item) }}" method="POST" data-confirm-delete data-name="{{ $item->subject }} — {{ $item->student?->name }}">
                                             @csrf
                                             @method('DELETE')
+
                                             <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Hapus monitoring {{ $item->student?->name }}">
                                                 <i class="bi bi-trash3" aria-hidden="true"></i>
                                                 Hapus
@@ -162,6 +172,7 @@
                                     @else
                                         <span class="chip">Hanya dilihat</span>
                                     @endif
+
                                 </div>
                             </td>
 

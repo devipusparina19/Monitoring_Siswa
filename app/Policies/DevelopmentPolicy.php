@@ -7,20 +7,39 @@ use App\Models\User;
 
 class DevelopmentPolicy
 {
-    // Hanya pembuat, dan hanya selama penugasannya masih berlaku
+    // Guru hanya dapat mengubah perkembangan yang dibuatnya
+    // selama penugasan mata pelajarannya masih berlaku.
     public function update(User $user, Development $development): bool
     {
+        if (!$user->isTeacher()) {
+            return false;
+        }
+
+        $guru = $user->guru;
         $student = $development->student;
 
-        return $user->isTeacher()
-            && $development->teacher_id === $user->id
-            && $student !== null
-            && $user->canMonitor($student, (int) $development->subject_id);
+        if (!$guru || !$student) {
+            return false;
+        }
+
+        return (int) $development->teacher_id === (int) $guru->id
+            && $guru->assignments()
+                ->where('classroom_id', $student->classroom_id)
+                ->where('subject_id', $development->subject_id)
+                ->where('type', 'subject')
+                ->exists();
     }
 
+    // Guru hanya dapat menghapus perkembangan yang dibuatnya.
     public function delete(User $user, Development $development): bool
     {
-        return $user->isTeacher()
-            && $development->teacher_id === $user->id;
+        if (!$user->isTeacher()) {
+            return false;
+        }
+
+        $guru = $user->guru;
+
+        return $guru !== null
+            && (int) $development->teacher_id === (int) $guru->id;
     }
 }

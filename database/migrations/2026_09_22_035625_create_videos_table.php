@@ -11,21 +11,27 @@ return new class extends Migration
         Schema::create('videos', function (Blueprint $table) {
             $table->id();
 
+            // Relasi ke siswa
             $table->foreignId('student_id')
                 ->constrained('students')
                 ->cascadeOnDelete();
 
+            // Relasi ke profil guru
             $table->foreignId('teacher_id')
                 ->nullable()
-                ->constrained('users')
+                ->constrained('gurus')
                 ->nullOnDelete();
 
+            // Judul video
             $table->string('title');
 
+            // URL video YouTube
             $table->string('youtube_url');
 
+            // Materi pembelajaran
             $table->string('material');
 
+            // Deskripsi video
             $table->text('description')->nullable();
 
             $table->timestamps();

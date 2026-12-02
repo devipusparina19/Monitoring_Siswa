@@ -2,76 +2,50 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Assignment;
-use App\Models\Classroom;
 use App\Models\User;
-use App\Services\FonnteService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
-    private const WA_RULE = '/^628[0-9]{8,12}$/';
-
-    private const WA_MESSAGE = 'Nomor WhatsApp tidak valid. Contoh: 08123456789.';
-
-    /*
-     * Nama kolom di tabel penugasan guru.
-     * SESUAIKAN jika di proyek Anda berbeda.
-     */
-    private const ASSIGN_TEACHER_COLUMN   = 'teacher_id';
-    private const ASSIGN_CLASSROOM_COLUMN = 'classroom_id';
-
     /**
-     * Daftar user: bisa disaring berdasarkan peran (tab), kelas, dan kata kunci.
+     * Menampilkan daftar akun login.
      */
     public function index(Request $request)
     {
-        $role  = in_array($request->query('role'), ['admin', 'guru', 'orang_tua'], true)
-            ? $request->query('role')
-            : null;
-        $kelas = (int) $request->query('kelas') ?: null;
-        $q     = trim((string) $request->query('q'));
+        $role = in_array(
+            $request->query('role'),
+            ['admin', 'guru', 'orang_tua'],
+            true
+        ) ? $request->query('role') : null;
+
+        $q = trim((string) $request->query('q'));
 
         $users = User::query()
-            ->with(['children.classroom'])
-            ->when($role, fn ($query) => $query->where('role', $role))
-            ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
-                $w->where('name', 'like', "%{$q}%")
-                  ->orWhere('email', 'like', "%{$q}%");
-            }))
-            // Filter kelas: guru yang mengajar di kelas itu + orang tua yang anaknya di kelas itu
-            ->when($kelas, fn ($query) => $query->where(function ($w) use ($kelas) {
-                $w->whereIn(
-                    'id',
-                    Assignment::where(self::ASSIGN_CLASSROOM_COLUMN, $kelas)->pluck(self::ASSIGN_TEACHER_COLUMN)
-                )->orWhereHas('children', fn ($c) => $c->where('classroom_id', $kelas));
-            }))
-            ->orderBy('name')
+            ->when($role, fn ($query) =>
+                $query->where('role', $role)
+            )
+            ->when($q !== '', fn ($query) =>
+                $query->where('email', 'like', "%{$q}%")
+            )
+            ->orderBy('email')
             ->paginate(15)
             ->withQueryString();
 
-        // Kelas yang diajar tiap guru (hanya guru yang tampil di halaman ini)
-        $teacherIds = $users->getCollection()->where('role', 'guru')->pluck('id');
-
-        $teacherClasses = Assignment::with('classroom')
-            ->whereIn(self::ASSIGN_TEACHER_COLUMN, $teacherIds)
-            ->get()
-            ->groupBy(self::ASSIGN_TEACHER_COLUMN)
-            ->map(fn ($rows) => $rows->pluck('classroom')->filter()->unique('id')->sortBy('name')->values());
-
         return view('users.index', [
-            'users'          => $users,
-            'counts'         => User::selectRaw('role, COUNT(*) as total')->groupBy('role')->pluck('total', 'role'),
-            'classrooms'     => Classroom::orderBy('name')->get(),
-            'teacherClasses' => $teacherClasses,
-            'role'           => $role,
-            'kelas'          => $kelas,
-            'q'              => $q,
+            'users' => $users,
+            'counts' => User::selectRaw('role, COUNT(*) as total')
+                ->groupBy('role')
+                ->pluck('total', 'role'),
+            'role' => $role,
+            'q' => $q,
         ]);
     }
 
+    /**
+     * Form tambah akun.
+     */
     public function create()
     {
         return view('users.form', [
@@ -79,68 +53,100 @@ class UserController extends Controller
         ]);
     }
 
+    /**
+     * Menyimpan akun baru.
+     */
     public function store(Request $request)
     {
-        $request->merge([
-            'whatsapp' => FonnteService::normalizePhone($request->input('whatsapp')),
-        ]);
-
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'unique:users,email'],
-            'password' => ['required', 'min:8'],
-            'role' => ['required', Rule::in([
-                'admin',
-                'guru',
-                'orang_tua'
-            ])],
-            'whatsapp' => ['nullable', 'regex:' . self::WA_RULE],
-        ], [
-            'whatsapp.regex' => self::WA_MESSAGE,
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                'unique:users,email',
+            ],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+            ],
+            'role' => [
+                'required',
+                Rule::in(['admin', 'guru', 'orang_tua']),
+            ],
+            'status_akun' => [
+                'required',
+                Rule::in(['aktif', 'nonaktif']),
+            ],
         ]);
 
-        $data['password'] = Hash::make($data['password']);
-
-        User::create($data);
+        User::create([
+            'email' => $data['email'],
+            'password' => Hash::make($data['password']),
+            'role' => $data['role'],
+            'status_akun' => $data['status_akun'],
+        ]);
 
         return redirect()
             ->route('users.index')
-            ->with('success', 'User berhasil ditambahkan.');
+            ->with('success', 'Akun berhasil ditambahkan.');
     }
 
+    /**
+     * Form edit akun.
+     */
     public function edit(User $user)
     {
         return view('users.form', compact('user'));
     }
 
+    /**
+     * Memperbarui akun.
+     */
     public function update(Request $request, User $user)
     {
-        $request->merge([
-            'whatsapp' => FonnteService::normalizePhone($request->input('whatsapp')),
-        ]);
-
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
                 'email',
+                'max:255',
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
-            'password' => ['nullable', 'min:8'],
-            'role' => ['required', Rule::in([
-                'admin',
-                'guru',
-                'orang_tua'
-            ])],
-            'whatsapp' => ['nullable', 'regex:' . self::WA_RULE],
-        ], [
-            'whatsapp.regex' => self::WA_MESSAGE,
+            'password' => [
+                'nullable',
+                'string',
+                'min:8',
+                'confirmed',
+            ],
+            'role' => [
+                'required',
+                Rule::in(['admin', 'guru', 'orang_tua']),
+            ],
+            'status_akun' => [
+                'required',
+                Rule::in(['aktif', 'nonaktif']),
+            ],
         ]);
 
-        if ($user->isAdmin() && $data['role'] !== 'admin' && $this->isLastAdmin($user)) {
+        if (
+            $user->role === 'admin'
+            && $data['role'] !== 'admin'
+            && $this->isLastAdmin($user)
+        ) {
             return back()
                 ->withInput()
                 ->with('error', 'Admin terakhir tidak boleh diubah perannya.');
+        }
+
+        if (
+            $user->role === 'admin'
+            && $data['status_akun'] === 'nonaktif'
+            && $this->isLastActiveAdmin($user)
+        ) {
+            return back()
+                ->withInput()
+                ->with('error', 'Admin aktif terakhir tidak boleh dinonaktifkan.');
         }
 
         if (empty($data['password'])) {
@@ -153,28 +159,57 @@ class UserController extends Controller
 
         return redirect()
             ->route('users.index')
-            ->with('success', 'User berhasil diperbarui.');
+            ->with('success', 'Akun berhasil diperbarui.');
     }
 
+    /**
+     * Menghapus akun.
+     */
     public function destroy(User $user)
     {
         if ($user->id === auth()->id()) {
-            return back()->with('error', 'Anda tidak dapat menghapus akun sendiri.');
+            return back()
+                ->with('error', 'Anda tidak dapat menghapus akun sendiri.');
         }
 
-        if ($user->isAdmin() && $this->isLastAdmin($user)) {
-            return back()->with('error', 'Admin terakhir tidak boleh dihapus.');
+        if ($user->role === 'admin' && $this->isLastAdmin($user)) {
+            return back()
+                ->with('error', 'Admin terakhir tidak boleh dihapus.');
+        }
+
+        if (
+            $user->role === 'admin'
+            && $user->status_akun === 'aktif'
+            && $this->isLastActiveAdmin($user)
+        ) {
+            return back()
+                ->with('error', 'Admin aktif terakhir tidak boleh dihapus.');
         }
 
         $user->delete();
 
-        return back()->with('success', 'User berhasil dihapus.');
+        return back()
+            ->with('success', 'Akun berhasil dihapus.');
     }
 
+    /**
+     * Memeriksa apakah akun merupakan admin terakhir.
+     */
     private function isLastAdmin(User $user): bool
     {
-        return User::where('role', 'admin')
+        return ! User::where('role', 'admin')
             ->where('id', '!=', $user->id)
-            ->doesntExist();
+            ->exists();
+    }
+
+    /**
+     * Memeriksa apakah akun merupakan admin aktif terakhir.
+     */
+    private function isLastActiveAdmin(User $user): bool
+    {
+        return ! User::where('role', 'admin')
+            ->where('status_akun', 'aktif')
+            ->where('id', '!=', $user->id)
+            ->exists();
     }
 }

@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\User;
+use App\Models\Guru;
 use App\Models\Development;
 use App\Models\Notification;
 use App\Services\FonnteService;
@@ -18,18 +18,20 @@ class SendWeeklyReminder extends Command
 
     public function handle(FonnteService $fonnte): int
     {
-        $startOfWeek = Carbon::now()
-            ->startOfWeek();
+        $startOfWeek = Carbon::now()->startOfWeek();
+        $endOfWeek = Carbon::now()->endOfWeek();
 
-        $endOfWeek = Carbon::now()
-            ->endOfWeek();
-
-        $teachers = User::where('role', 'guru')
-            ->whereNotNull('whatsapp')
+        // Ambil data guru dari tabel gurus.
+        $teachers = Guru::whereNotNull('nomor_kontak')
+            ->whereHas('user', function ($query) {
+                $query->where('role', 'guru')
+                    ->where('status_akun', 'aktif');
+            })
             ->get();
 
         foreach ($teachers as $teacher) {
 
+            // teacher_id pada developments mengarah ke ID gurus.
             $hasMonitoring = Development::where(
                     'teacher_id',
                     $teacher->id
@@ -44,16 +46,13 @@ class SendWeeklyReminder extends Command
                 ->exists();
 
             if ($hasMonitoring) {
-                $this->info(
-                    "Lewat: {$teacher->name}"
-                );
-
+                $this->info("Lewat: {$teacher->nama}");
                 continue;
             }
 
             $message =
                 "Pengingat Monitoring Belajar\n\n" .
-                "Halo {$teacher->name},\n\n" .
+                "Halo {$teacher->nama},\n\n" .
                 "Anda belum melakukan pencatatan " .
                 "perkembangan belajar siswa pada minggu " .
                 "berjalan.\n\n" .
@@ -62,12 +61,13 @@ class SendWeeklyReminder extends Command
                 "Terima kasih.";
 
             $result = $fonnte->send(
-                $teacher->whatsapp,
+                $teacher->nomor_kontak,
                 $message
             );
 
+            // user_id tetap menggunakan ID akun users.
             Notification::create([
-                'user_id' => $teacher->id,
+                'user_id' => $teacher->user_id,
                 'student_id' => null,
                 'type' => 'teacher_reminder',
                 'message' => $message,
@@ -79,9 +79,7 @@ class SendWeeklyReminder extends Command
                     : null,
             ]);
 
-            $this->info(
-                "Reminder dikirim ke {$teacher->name}"
-            );
+            $this->info("Reminder dikirim ke {$teacher->nama}");
         }
 
         return self::SUCCESS;

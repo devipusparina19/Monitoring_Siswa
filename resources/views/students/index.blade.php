@@ -121,7 +121,7 @@
                                 @if($student->parents->isNotEmpty())
                                     <div class="chip-list">
                                         @foreach($student->parents as $parent)
-                                            <span class="chip">{{ $parent->name }}</span>
+                                            <span class="chip">{{ $parent->nama }}</span>
                                         @endforeach
                                     </div>
                                 @else

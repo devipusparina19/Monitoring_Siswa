@@ -10,7 +10,14 @@ class ParentController extends Controller
 {
     public function show(Student $student)
     {
-        // Hanya anak yang terhubung dengan akun orang tua ini
+        $user = auth()->user();
+
+        // Pastikan akun memiliki profil orang tua
+        $orangTua = $user->orangTua;
+
+        abort_unless($orangTua, 403, 'Profil orang tua tidak ditemukan.');
+
+        // Hanya anak yang terhubung dengan profil orang tua ini
         Gate::authorize('view', $student);
 
         $student->load([
@@ -26,11 +33,17 @@ class ParentController extends Controller
             },
         ]);
 
-        // Untuk pemilih anak jika orang tua punya lebih dari satu anak
-        $siblings = auth()->user()->children()->orderBy('name')->get();
+        // Daftar anak berdasarkan profil orang tua
+        $siblings = $orangTua->children()
+            ->orderBy('name')
+            ->get();
 
         $activity = Development::activityByMonth($student->developments);
 
-        return view('parent.student', compact('student', 'siblings', 'activity'));
+        return view('parent.student', compact(
+            'student',
+            'siblings',
+            'activity'
+        ));
     }
 }

@@ -8,17 +8,25 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Classroom extends Model
 {
-    protected $fillable = ['name'];
+    protected $fillable = [
+        'name',
+    ];
+
+    /* ---------- Relasi Siswa ---------- */
 
     public function students(): HasMany
     {
         return $this->hasMany(Student::class);
     }
 
+    /* ---------- Relasi Penugasan Guru ---------- */
+
     public function assignments(): HasMany
     {
         return $this->hasMany(TeacherAssignment::class);
     }
+
+    /* ---------- Relasi Wali Kelas ---------- */
 
     public function homeroomAssignment(): HasOne
     {

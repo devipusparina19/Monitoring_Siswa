@@ -16,7 +16,7 @@
     <p>Tentukan wali kelas dan guru mata pelajaran. Hak akses guru mengikuti penugasan di halaman ini.</p>
 </div>
 
-{{-- PENJELASAN DUA JENIS PENUGASAN --}}
+{{-- PENJELASAN JENIS PENUGASAN --}}
 <div class="row g-3 mb-4">
 
     <div class="col-12 col-md-6">
@@ -41,7 +41,6 @@
 
 </div>
 
-
 {{-- FORM TAMBAH PENUGASAN --}}
 <div class="card mb-4">
     <div class="card-body">
@@ -59,7 +58,9 @@
                     <select id="teacher_id" name="teacher_id" class="form-select @error('teacher_id') is-invalid @enderror" required>
                         <option value="">Pilih guru</option>
                         @foreach($teachers as $teacher)
-                            <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>{{ $teacher->name }}</option>
+                            <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>
+                                {{ $teacher->nama }}
+                            </option>
                         @endforeach
                     </select>
                     @error('teacher_id')
@@ -83,7 +84,9 @@
                     <select id="classroom_id" name="classroom_id" class="form-select @error('classroom_id') is-invalid @enderror" required>
                         <option value="">Pilih kelas</option>
                         @foreach($classrooms as $classroom)
-                            <option value="{{ $classroom->id }}" @selected(old('classroom_id') == $classroom->id)>Kelas {{ $classroom->name }}</option>
+                            <option value="{{ $classroom->id }}" @selected(old('classroom_id') == $classroom->id)>
+                                Kelas {{ $classroom->name }}
+                            </option>
                         @endforeach
                     </select>
                     @error('classroom_id')
@@ -96,7 +99,9 @@
                     <select id="subject_id" name="subject_id" class="form-select @error('subject_id') is-invalid @enderror">
                         <option value="">Pilih mata pelajaran</option>
                         @foreach($subjects as $subject)
-                            <option value="{{ $subject->id }}" @selected(old('subject_id') == $subject->id)>{{ $subject->name }}</option>
+                            <option value="{{ $subject->id }}" @selected(old('subject_id') == $subject->id)>
+                                {{ $subject->name }}
+                            </option>
                         @endforeach
                     </select>
                     @error('subject_id')
@@ -119,7 +124,6 @@
     </div>
 </div>
 
-
 {{-- DAFTAR PENUGASAN --}}
 <div class="card data-card">
 
@@ -134,7 +138,9 @@
             <select id="filter_teacher" name="teacher_id" class="form-select">
                 <option value="">Semua guru</option>
                 @foreach($teachers as $teacher)
-                    <option value="{{ $teacher->id }}" @selected(request('teacher_id') == $teacher->id)>{{ $teacher->name }}</option>
+                    <option value="{{ $teacher->id }}" @selected(request('teacher_id') == $teacher->id)>
+                        {{ $teacher->nama }}
+                    </option>
                 @endforeach
             </select>
         </div>
@@ -176,7 +182,7 @@
                     @foreach($assignments as $item)
 
                         @php
-                            $teacherName = $item->teacher?->name ?? 'Guru dihapus';
+                            $teacherName = $item->teacher?->nama ?? 'Guru dihapus';
                             $label = $teacherName . ' — ' . ($item->isHomeroom() ? 'Wali Kelas ' : ($item->subject?->name . ' ')) . ($item->classroom?->name ?? '');
                         @endphp
 
@@ -243,18 +249,21 @@
 
 @endsection
 
-
 @push('scripts')
 <script>
     (function () {
-        var type    = document.getElementById('type');
+        var type = document.getElementById('type');
         var subject = document.getElementById('subject_id');
-        var hint    = document.getElementById('subjectHint');
+        var hint = document.getElementById('subjectHint');
 
         function sync() {
             var homeroom = type.value === 'homeroom';
             subject.disabled = homeroom;
-            if (homeroom) { subject.value = ''; }
+
+            if (homeroom) {
+                subject.value = '';
+            }
+
             hint.style.display = homeroom ? '' : 'none';
         }
 

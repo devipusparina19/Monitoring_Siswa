@@ -17,7 +17,6 @@
     $latest = $student->developments->first();
 @endphp
 
-
 {{-- PEMILIH ANAK (hanya jika punya lebih dari satu anak) --}}
 @if($siblings->count() > 1)
     <nav class="switcher mb-3" aria-label="Pilih anak">
@@ -32,7 +31,6 @@
     </nav>
 @endif
 
-
 {{-- HERO ANAK --}}
 <section class="student-hero mb-4" aria-label="Identitas anak">
 
@@ -46,8 +44,12 @@
             <div class="chip-list">
                 <span class="chip"><i class="bi bi-building" aria-hidden="true"></i> Kelas {{ $student->classroom?->name ?? '-' }}</span>
                 <span class="chip"><i class="bi bi-hash" aria-hidden="true"></i> NIS {{ $student->nis }}</span>
+
                 @if($student->classroom?->homeroomAssignment?->teacher)
-                    <span class="chip"><i class="bi bi-person-badge" aria-hidden="true"></i> Wali kelas: {{ $student->classroom->homeroomAssignment->teacher->name }}</span>
+                    <span class="chip">
+                        <i class="bi bi-person-badge" aria-hidden="true"></i>
+                        Wali kelas: {{ $student->classroom->homeroomAssignment->teacher->nama }}
+                    </span>
                 @endif
             </div>
         </div>
@@ -55,7 +57,6 @@
     </div>
 
 </section>
-
 
 {{-- RINGKASAN --}}
 <div class="mini-stats mb-4">
@@ -76,7 +77,6 @@
     </div>
 
 </div>
-
 
 <div class="row g-4 mb-5">
 
@@ -108,8 +108,9 @@
                             <div class="tl-head">
                                 <div>
                                     <div class="tl-date">{{ $development->monitoring_date->locale('id')->translatedFormat('d F Y') }}</div>
-                                    <div class="tl-by">dari {{ $development->teacher?->name ?? 'Guru' }}</div>
+                                    <div class="tl-by">dari {{ $development->teacher?->nama ?? 'Guru' }}</div>
                                 </div>
+
                                 <span class="badge text-bg-primary">{{ $development->subject }}</span>
                             </div>
 
@@ -143,13 +144,13 @@
 
     </div>
 
-
     {{-- SAMPING --}}
     <div class="col-12 col-lg-4">
 
         <div class="card mb-4">
             <div class="card-body">
                 <h3 class="panel-title">Aktivitas 6 Bulan Terakhir</h3>
+
                 <div class="mini-bars" role="img" aria-label="Jumlah catatan perkembangan per bulan">
                     @foreach($activity as $row)
                         <div class="mini-bar">
@@ -168,6 +169,7 @@
             <div class="card">
                 <div class="card-body">
                     <h3 class="panel-title">Catatan per Mata Pelajaran</h3>
+
                     <div class="chip-list">
                         @foreach($bySubject as $subjectName => $total)
                             <span class="chip">{{ $subjectName }} · {{ $total }}</span>
@@ -180,7 +182,6 @@
     </div>
 
 </div>
-
 
 {{-- VIDEO --}}
 <section aria-labelledby="videoTitle">
@@ -229,8 +230,15 @@
                             <div class="video-title">{{ $video->title }}</div>
 
                             <div class="chip-list">
-                                <span class="chip is-primary"><i class="bi bi-bookmark-fill" aria-hidden="true"></i> {{ $video->material }}</span>
-                                <span class="chip"><i class="bi bi-person" aria-hidden="true"></i> {{ $video->teacher?->name ?? 'Guru' }}</span>
+                                <span class="chip is-primary">
+                                    <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
+                                    {{ $video->material }}
+                                </span>
+
+                                <span class="chip">
+                                    <i class="bi bi-person" aria-hidden="true"></i>
+                                    {{ $video->teacher?->nama ?? 'Guru' }}
+                                </span>
                             </div>
 
                             @if($video->description)

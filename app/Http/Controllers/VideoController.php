@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Guru;
 use App\Models\Student;
 use App\Models\Video;
 use App\Services\ParentNotifier;
@@ -11,10 +12,14 @@ use Illuminate\Support\Facades\Gate;
 
 class VideoController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $guru = $request->user()->guru;
+
+        abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
+
         $videos = Video::with('student.classroom')
-            ->where('teacher_id', auth()->id())
+            ->where('teacher_id', $guru->id)
             ->whereHas('student')
             ->latest()
             ->paginate(10);
@@ -57,6 +62,11 @@ class VideoController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $user = $request->user();
+        $guru = $user->guru;
+
+        abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
+
         $student = Student::with('classroom')->findOrFail($data['student_id']);
 
         Gate::authorize('view', $student);
@@ -70,13 +80,15 @@ class VideoController extends Controller
         if ($duplicate) {
             return back()
                 ->withInput()
-                ->withErrors(['youtube_url' => 'Video ini sudah pernah direkomendasikan untuk siswa tersebut.']);
+                ->withErrors([
+                    'youtube_url' => 'Video ini sudah pernah direkomendasikan untuk siswa tersebut.',
+                ]);
         }
 
         try {
             $video = Video::create([
                 'student_id' => $student->id,
-                'teacher_id' => $request->user()->id,
+                'teacher_id' => $guru->id,
                 'title' => $data['title'],
                 'youtube_url' => $data['youtube_url'],
                 'youtube_video_id' => $videoId,
@@ -86,7 +98,9 @@ class VideoController extends Controller
         } catch (UniqueConstraintViolationException) {
             return back()
                 ->withInput()
-                ->withErrors(['youtube_url' => 'Video ini sudah pernah direkomendasikan untuk siswa tersebut.']);
+                ->withErrors([
+                    'youtube_url' => 'Video ini sudah pernah direkomendasikan untuk siswa tersebut.',
+                ]);
         }
 
         $message =

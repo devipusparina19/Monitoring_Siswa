@@ -16,7 +16,6 @@ class TeacherAssignment extends Model
 
     protected static function booted(): void
     {
-        // Menjaga aturan: wali kelas tidak punya mapel, dan 1 kelas hanya 1 wali kelas
         static::saving(function (self $assignment) {
             if ($assignment->type === 'homeroom') {
                 $assignment->subject_id = null;
@@ -27,15 +26,21 @@ class TeacherAssignment extends Model
         });
     }
 
+    /* ---------- Relasi Guru ---------- */
+
     public function teacher(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'teacher_id');
+        return $this->belongsTo(Guru::class, 'teacher_id');
     }
+
+    /* ---------- Relasi Kelas ---------- */
 
     public function classroom(): BelongsTo
     {
         return $this->belongsTo(Classroom::class);
     }
+
+    /* ---------- Relasi Mata Pelajaran ---------- */
 
     public function subject(): BelongsTo
     {

@@ -27,41 +27,65 @@ class Development extends Model
         ];
     }
 
+    /* ---------- Relasi Siswa ---------- */
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
     }
 
+    /* ---------- Relasi Guru ---------- */
+
     public function teacher(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'teacher_id');
+        return $this->belongsTo(Guru::class, 'teacher_id');
     }
+
+    /* ---------- Relasi Mata Pelajaran ---------- */
 
     public function subjectRef(): BelongsTo
     {
         return $this->belongsTo(Subject::class, 'subject_id');
     }
 
-    // Monitoring yang boleh dilihat: milik sendiri, atau semua monitoring di kelas yang diwalikan
+    /* ---------- Monitoring yang Boleh Dilihat ---------- */
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         if ($user->isAdmin()) {
             return $query;
         }
 
-        return $query->where(function (Builder $q) use ($user) {
-            $q->where('developments.teacher_id', $user->id)
-                ->orWhereIn(
+        if (!$user->isTeacher() || !$user->guru) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $guru = $user->guru;
+
+        $homeroomClassroomIds = $guru->assignments()
+            ->where('type', 'homeroom')
+            ->pluck('classroom_id')
+            ->all();
+
+        return $query->where(function (Builder $q) use (
+            $guru,
+            $homeroomClassroomIds
+        ) {
+            $q->where('developments.teacher_id', $guru->id);
+
+            if (!empty($homeroomClassroomIds)) {
+                $q->orWhereIn(
                     'developments.student_id',
                     Student::query()
-                        ->whereIn('classroom_id', $user->homeroomClassroomIds())
+                        ->whereIn('classroom_id', $homeroomClassroomIds)
                         ->select('id')
                 );
+            }
         });
     }
 
     /**
-     * Jumlah catatan monitoring per bulan (data asli) untuk grafik batang kecil.
+     * Jumlah catatan monitoring per bulan.
      *
      * @return array<int, array{label:string, count:int, percent:int}>
      */
