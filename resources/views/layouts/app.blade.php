@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#17365D">
 
     <title>@yield('title', 'Monitoring Perkembangan Siswa') | UPTD SDN Kandangan Baru</title>
+    @include('partials.favicon')
 
     {{-- Font: satu keluarga untuk seluruh sistem (sama dengan halaman login) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -671,35 +672,8 @@
 @php
     use Illuminate\Support\Facades\Route;
 
-    $authUser = auth()->user();
-    $role = $authUser->role;
-
-    /*
-    |--------------------------------------------------------------------------
-    | IDENTITAS PENGGUNA
-    |--------------------------------------------------------------------------
-    | Tabel users hanya digunakan untuk akun login.
-    | Nama guru dan orang tua diambil dari tabel profil masing-masing.
-    */
-
-    $guruProfile = $authUser->guru;
-    $parentProfile = $authUser->orangTua;
-
-    $displayName = match ($role) {
-        'guru' => $guruProfile?->nama,
-        'orang_tua' => $parentProfile?->nama,
-        default => $authUser->email,
-    };
-
-    $displayName = $displayName ?: $authUser->email;
-    $initial = strtoupper(mb_substr($displayName, 0, 1));
-
-    /* Daftar anak diambil melalui relasi profil orang tua. */
-    $children = $role === 'orang_tua'
-        ? ($parentProfile?->children ?? collect())
-        : collect();
-
-    /* Label peran pengguna. */
+    $authUser  = auth()->user();
+    $role      = $authUser->role;
     $roleLabel = match ($role) {
         'admin'          => 'Administrator',
         'guru'           => 'Guru',
@@ -707,151 +681,120 @@
         default          => 'Orang Tua',
     };
 
+    // Identitas yang terhubung ke akun login (Data Guru / Data Orang Tua)
+    $profil = match ($role) {
+        'guru'      => $authUser->guru,
+        'orang_tua' => $authUser->orangTua,
+        default     => null,
+    };
+
+    // Nama tampilan: nama pada data guru/orang tua, lalu nama akun, lalu email
+    $displayName = $profil?->nama ?: ($authUser->name ?: $authUser->email);
+    $initial     = mb_strtoupper(mb_substr($displayName, 0, 1));
+
     $welcomeText = match ($role) {
-        'admin'          => 'Kelola akun pengguna, data guru, data orang tua, dan data akademik sekolah.',
+        'admin'          => 'Kelola data pengguna, siswa, dan laporan sekolah dari satu tempat.',
         'guru'           => 'Catat perkembangan belajar siswa dan siapkan video pembelajaran.',
         'kepala_sekolah' => 'Lihat ringkasan perkembangan belajar siswa dengan mudah.',
         default          => 'Pantau perkembangan belajar anak Anda dengan mudah.',
     };
 
-    /* Banner standar hanya tampil di dashboard yang tidak memiliki banner sendiri. */
-    $showWelcome = request()->routeIs('dashboard')
-        && ! $__env->hasSection('no_welcome');
+    /*
+     * Banner sambutan standar hanya tampil di dashboard.
+     * Halaman yang sudah punya banner sendiri (mis. dashboard admin) cukup
+     * menulis @section('no_welcome', '1') supaya banner tidak tampil dua kali.
+     */
+    $showWelcome = request()->routeIs('dashboard') && ! $__env->hasSection('no_welcome');
 
     /*
-    |--------------------------------------------------------------------------
-    | STATUS MENU AKTIF
-    |--------------------------------------------------------------------------
-    | Data User, Data Guru, dan Data Orang Tua sekarang menggunakan
-    | halaman serta route masing-masing.
-    */
-
-    $onUsers  = request()->routeIs('users.*');
-    $onGuru   = request()->routeIs('gurus.*');
-    $onParent = request()->routeIs('orang-tua.*');
-
-    /*
-    |--------------------------------------------------------------------------
-    | STRUKTUR MENU
-    |--------------------------------------------------------------------------
-    | Format item:
-    | [route, pola aktif, ikon, label, parameter (opsional), status aktif (opsional)]
-    */
-
+     * Struktur menu. Setiap item: [nama route, pola aktif, ikon, label].
+     * Item otomatis disembunyikan bila route-nya belum terdaftar.
+     */
     $groups = [];
 
-    $groups[] = [
-        'label' => 'Utama',
-        'items' => [
-            ['dashboard', 'dashboard', 'bi-grid-1x2-fill', 'Dashboard'],
-        ],
-    ];
+    $groups[] = ['label' => 'Utama', 'items' => [
+        ['dashboard', 'dashboard', 'bi-grid-1x2-fill', 'Dashboard'],
+    ]];
 
     if ($role === 'admin') {
-        $groups[] = [
-            'label' => 'Pengguna',
-            'items' => [
-                ['users.index', 'users.*', 'bi-person-lines-fill', 'Data User', [], $onUsers],
-                ['gurus.index', 'gurus.*', 'bi-person-workspace', 'Data Guru', [], $onGuru],
-                ['orang-tua.index', 'orang-tua.*', 'bi-people-fill', 'Data Orang Tua', [], $onParent],
-            ],
-        ];
+        $groups[] = ['label' => 'Pengguna', 'items' => [
+            ['users.index', 'users.*', 'bi-person-lines-fill', 'Data User'],
+            ['gurus.index', 'gurus.*', 'bi-person-workspace', 'Data Guru'],
+            ['orang-tua.index', 'orang-tua.*', 'bi-house-heart-fill', 'Data Orang Tua'],
+        ]];
 
-        $groups[] = [
-            'label' => 'Akademik',
-            'items' => [
-                ['students.index', 'students.*', 'bi-mortarboard-fill', 'Data Siswa'],
-                ['classrooms.index', 'classrooms.*', 'bi-building-fill', 'Data Kelas'],
-                ['subjects.index', 'subjects.*', 'bi-journal-bookmark-fill', 'Mata Pelajaran'],
-                ['assignments.index', 'assignments.*', 'bi-diagram-3-fill', 'Penugasan Guru'],
-            ],
-        ];
+        $groups[] = ['label' => 'Akademik', 'items' => [
+            ['students.index', 'students.*', 'bi-mortarboard-fill', 'Data Siswa'],
+            ['classrooms.index', 'classrooms.*', 'bi-building-fill', 'Data Kelas'],
+            ['subjects.index', 'subjects.*', 'bi-journal-bookmark-fill', 'Mata Pelajaran'],
+            ['assignments.index', 'assignments.*', 'bi-diagram-3-fill', 'Penugasan Guru'],
+        ]];
     }
 
     if ($role === 'guru') {
-        $groups[] = [
-            'label' => 'Pembelajaran',
-            'items' => [
-                ['teacher.students.index', 'teacher.students.*', 'bi-people-fill', 'Siswa Saya'],
-                ['developments.index', 'developments.*', 'bi-clipboard2-check-fill', 'Monitoring Siswa'],
-                ['videos.index', 'videos.*', 'bi-play-circle-fill', 'Video Pembelajaran'],
-            ],
-        ];
+        $groups[] = ['label' => 'Pembelajaran', 'items' => [
+            ['teacher.students.index', 'teacher.students.*', 'bi-people-fill', 'Siswa Saya'],
+            ['developments.index', 'developments.*', 'bi-clipboard2-check-fill', 'Monitoring Siswa'],
+            ['videos.index', 'videos.*', 'bi-play-circle-fill', 'Video Pembelajaran'],
+        ]];
     }
 
     if (in_array($role, ['admin', 'guru', 'kepala_sekolah', 'orang_tua'], true)) {
-        $groups[] = [
-            'label' => 'Laporan',
-            'items' => [
-                ['reports.index', 'reports.*', 'bi-file-earmark-text-fill', 'Laporan'],
-            ],
-        ];
+        $groups[] = ['label' => 'Laporan', 'items' => [
+            ['reports.index', 'reports.*', 'bi-file-earmark-text-fill', 'Laporan'],
+        ]];
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | MEMBENTUK MENU SIAP TAMPIL
-    |--------------------------------------------------------------------------
-    | Route yang belum terdaftar tidak dimunculkan agar tidak menyebabkan
-    | error saat layout dibuka.
-    */
-
+    // Menu menjadi daftar siap tampil (href + status aktif)
     $menu = [];
-
     foreach ($groups as $group) {
         $items = [];
-
-        foreach ($group['items'] as $entry) {
-            [$routeName, $pattern, $icon, $label] = $entry;
-
-            $params = $entry[4] ?? [];
-            $override = $entry[5] ?? null;
-
+        foreach ($group['items'] as [$routeName, $pattern, $icon, $label]) {
             if (Route::has($routeName)) {
                 $items[] = [
-                    'href' => route($routeName, $params),
-                    'active' => $override ?? request()->routeIs($pattern),
-                    'icon' => $icon,
-                    'label' => $label,
+                    'href'   => route($routeName),
+                    'active' => request()->routeIs($pattern),
+                    'icon'   => $icon,
+                    'label'  => $label,
                 ];
             }
         }
-
-        $menu[] = [
-            'label' => $group['label'],
-            'items' => $items,
-        ];
+        $menu[] = ['label' => $group['label'], 'items' => $items];
     }
 
-    /* Orang tua mendapatkan submenu untuk setiap anak yang terhubung. */
+    // Orang tua: satu menu untuk setiap anak
     if ($role === 'orang_tua' && Route::has('parent.child')) {
-        $childItems = [];
 
-        foreach ($children as $child) {
-            $childItems[] = [
-                'href' => route('parent.child', $child),
-                'active' => request()->routeIs('parent.child')
-                    && request()->route('student')?->id === $child->id,
-                'icon' => 'bi-person-vcard-fill',
-                'label' => $child->name,
-            ];
+        // Anak diambil dari Data Orang Tua; bila kosong, pakai relasi lama pada akun.
+        $anak = collect();
+
+        if ($profil && method_exists($profil, 'children')) {
+            $anak = $profil->children;
         }
 
-        array_splice($menu, 1, 0, [[
-            'label' => 'Anak Saya',
-            'items' => $childItems,
-        ]]);
+        if ($anak->isEmpty() && method_exists($authUser, 'children')) {
+            $anak = $authUser->children;
+        }
+
+        $childItems = [];
+        foreach ($anak as $child) {
+            $childItems[] = [
+                'href'   => route('parent.child', $child),
+                'active' => request()->routeIs('parent.child') && request()->route('student')?->id === $child->id,
+                'icon'   => 'bi-person-vcard-fill',
+                'label'  => $child->name,
+            ];
+        }
+        array_splice($menu, 1, 0, [['label' => 'Anak Saya', 'items' => $childItems]]);
     }
 
-    /* Maksimal tiga tautan cepat ditampilkan pada banner dashboard. */
+    // Menu cepat di banner: maksimal tiga tujuan pertama selain Dashboard
     $quick = [];
-
     foreach (array_slice($menu, 1) as $quickGroup) {
         foreach ($quickGroup['items'] as $quickItem) {
             $quick[] = $quickItem;
         }
     }
-
     $quick = array_slice($quick, 0, 3);
 @endphp
 

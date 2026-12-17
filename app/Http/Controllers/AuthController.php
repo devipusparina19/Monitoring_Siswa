@@ -19,6 +19,10 @@ class AuthController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required'],
+        ], [
+            'email.required' => 'Email belum diisi.',
+            'email.email' => 'Format email belum benar. Contoh: nama@email.com',
+            'password.required' => 'Kata sandi belum diisi.',
         ]);
 
         $key = Str::lower($credentials['email']) . '|' . $request->ip();
@@ -28,12 +32,29 @@ class AuthController extends Controller
 
             return back()
                 ->withErrors([
-                    'email' => "Terlalu banyak percobaan login. Coba lagi dalam {$seconds} detik.",
+                    'throttle' => "Terlalu banyak percobaan masuk. Coba lagi dalam {$seconds} detik.",
                 ])
                 ->onlyInput('email');
         }
 
         if (Auth::attempt($credentials)) {
+
+            // Email dan kata sandi benar, tetapi akun dinonaktifkan admin.
+            // Pesannya baru ditampilkan setelah sandi benar, agar status akun
+            // tidak bisa ditebak oleh orang yang tidak tahu kata sandinya.
+            if (Auth::user()->status_akun === 'nonaktif') {
+                Auth::logout();
+
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()
+                    ->withErrors([
+                        'akun' => 'Akun Anda sedang dinonaktifkan.',
+                    ])
+                    ->onlyInput('email');
+            }
+
             RateLimiter::clear($key);
 
             $request->session()->regenerate();
@@ -45,7 +66,7 @@ class AuthController extends Controller
 
         return back()
             ->withErrors([
-                'email' => 'Email atau password salah.',
+                'email' => 'Email atau kata sandi salah.',
             ])
             ->onlyInput('email');
     }

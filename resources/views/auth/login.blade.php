@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#142C46">
 <meta name="description" content="Sistem Informasi Monitoring Perkembangan Belajar Siswa UPTD SDN Kandangan Baru">
 <title>Masuk | Monitoring Perkembangan Belajar Siswa</title>
+@include('partials.favicon')
 <link rel="preload" as="image" href="{{ asset('images/sekolah.jpg') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

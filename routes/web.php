@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -90,9 +89,8 @@ Route::middleware('auth')->group(function () {
         Route::resource('users', UserController::class)
             ->except(['show']);
 
-        // DATA GURU
-        Route::resource('gurus', GuruController::class)
-            ->except(['show']);
+        // DATA GURU (termasuk halaman detail: gurus.show)
+        Route::resource('gurus', GuruController::class);
 
         // DATA ORANG TUA
         Route::resource('orang-tua', OrangTuaController::class)

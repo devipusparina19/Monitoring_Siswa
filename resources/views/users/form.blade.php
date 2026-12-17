@@ -10,12 +10,58 @@
 
 @push('styles')
     @include('partials.ui-extras')
+
+<style>
+    .profil-note {
+        display: flex;
+        gap: 12px;
+        margin-top: 14px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        font-size: .92rem;
+        line-height: 1.5;
+    }
+
+    .profil-note i { font-size: 1.2rem; line-height: 1.3; }
+
+    .profil-note.info { background: #E9F1FA; color: #1F4A78; border: 1px solid #CFE0F2; }
+    .profil-note.ok   { background: #E4F4EA; color: #1E6B3E; border: 1px solid #C4E5D0; }
+    .profil-note.warn { background: #FFF7E3; color: #7A5600; border: 1px solid #F3D9A0; }
+
+    .profil-note .btn { margin-top: 10px; }
+
+    @media (max-width: 575.98px) {
+        .form-actions { flex-direction: column-reverse; }
+        .form-actions .btn { width: 100%; }
+    }
+</style>
 @endpush
 
 @section('content')
 
+@php
+    $roleAsal = $user->exists ? $user->role : null;
+
+    $guru = ($user->exists && $roleAsal === 'guru') ? $user->guru : null;
+    $ortu = ($user->exists && $roleAsal === 'orang_tua') ? $user->orangTua : null;
+
+    // Profil yang sudah terhubung (sesuai peran akun saat ini)
+    $profil = $guru ?: $ortu;
+
+    $menuLabel   = $roleAsal === 'guru' ? 'Data Guru' : 'Data Orang Tua';
+    $routeShow   = $roleAsal === 'guru' ? 'gurus.show' : 'orang-tua.show';
+    $routeCreate = $roleAsal === 'guru' ? 'gurus.create' : 'orang-tua.create';
+
+    $roleTerkunci = $user->exists && $profil;
+    $roleSekarang = old('role', $user->role ?: 'orang_tua');
+@endphp
+
 <div class="page-head">
-    <p>Data User digunakan khusus untuk mengatur akun login. Data identitas guru dan orang tua dikelola melalui menu masing-masing.</p>
+    <p>
+        Data User digunakan khusus untuk mengatur akun login.
+        Untuk akun <strong>Guru</strong> dan <strong>Orang Tua</strong>,
+        identitas dilengkapi di menu masing-masing setelah akun disimpan.
+    </p>
 </div>
 
 <div class="card form-card">
@@ -118,28 +164,78 @@
 
                 <label class="form-label" for="role">Peran</label>
 
-                <select
-                    id="role"
-                    name="role"
-                    class="form-select @error('role') is-invalid @enderror"
-                    required
-                >
-                    <option value="admin" @selected(old('role', $user->role) === 'admin')>
-                        Administrator
-                    </option>
+                @if($roleTerkunci)
+                    {{-- Peran dikunci: akun sudah terhubung ke identitas --}}
+                    <input type="hidden" name="role" value="{{ $roleAsal }}">
 
-                    <option value="guru" @selected(old('role', $user->role) === 'guru')>
-                        Guru
-                    </option>
+                    <select id="role" class="form-select" disabled>
+                        <option>{{ $roleAsal === 'guru' ? 'Guru' : 'Orang Tua' }}</option>
+                    </select>
+                @else
+                    <select
+                        id="role"
+                        name="role"
+                        class="form-select @error('role') is-invalid @enderror"
+                        required
+                    >
+                        <option value="admin" @selected($roleSekarang === 'admin')>
+                            Administrator
+                        </option>
 
-                    <option value="orang_tua" @selected(old('role', $user->role ?: 'orang_tua') === 'orang_tua')>
-                        Orang Tua
-                    </option>
-                </select>
+                        <option value="guru" @selected($roleSekarang === 'guru')>
+                            Guru
+                        </option>
+
+                        <option value="orang_tua" @selected($roleSekarang === 'orang_tua')>
+                            Orang Tua
+                        </option>
+                    </select>
+                @endif
 
                 @error('role')
-                    <div class="invalid-feedback">{{ $message }}</div>
+                    <div class="invalid-feedback d-block">{{ $message }}</div>
                 @enderror
+
+                {{-- Info keterhubungan --}}
+                @if($roleTerkunci)
+                    <div class="profil-note ok" role="note">
+                        <i class="bi bi-link-45deg" aria-hidden="true"></i>
+                        <div>
+                            Akun ini sudah terhubung dengan
+                            {{ strtolower($menuLabel) }}
+                            <strong>{{ $profil->nama }}</strong>.
+                            Peran dikunci selama datanya masih ada.
+
+                            <div>
+                                <a href="{{ route($routeShow, $profil) }}" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                    Lihat {{ $menuLabel }}
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                @elseif($user->exists && in_array($roleAsal, ['guru', 'orang_tua'], true))
+                    <div class="profil-note warn" role="note">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <div>
+                            Akun ini belum memiliki identitas di menu {{ $menuLabel }}.
+
+                            <div>
+                                <a href="{{ route($routeCreate, ['user_id' => $user->id]) }}"
+                                   class="btn btn-warning btn-sm">
+                                    <i class="bi bi-person-plus" aria-hidden="true"></i>
+                                    Lengkapi {{ $menuLabel }}
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Muncul saat peran Guru / Orang Tua dipilih --}}
+                <div class="profil-note info d-none" id="profilInfo" role="note">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    <div id="profilInfoText"></div>
+                </div>
 
             </div>
 
@@ -181,7 +277,7 @@
             <div class="form-actions">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-check-lg" aria-hidden="true"></i>
-                    Simpan
+                    {{ $user->exists ? 'Simpan' : 'Simpan & Lanjut' }}
                 </button>
 
                 <a href="{{ route('users.index') }}" class="btn btn-secondary">
@@ -197,3 +293,37 @@
 @include('partials.form-lock')
 
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const role = document.getElementById('role');
+    const info = document.getElementById('profilInfo');
+    const text = document.getElementById('profilInfoText');
+
+    if (!role || !info || role.disabled) return;
+
+    const sudahTerhubung = {{ $profil ? 'true' : 'false' }};
+
+    const pesan = {
+        guru: 'Setelah disimpan, Anda akan diarahkan ke halaman <strong>Tambah Data Guru</strong> ' +
+              'dengan akun ini sudah terpilih, untuk melengkapi nama, NIP, dan nomor kontak.',
+        orang_tua: 'Setelah disimpan, Anda akan diarahkan ke halaman <strong>Tambah Data Orang Tua</strong> ' +
+              'dengan akun ini sudah terpilih, untuk melengkapi nama dan nomor kontak.'
+    };
+
+    function toggle() {
+        const perluProfil = (role.value === 'guru' || role.value === 'orang_tua') && !sudahTerhubung;
+
+        info.classList.toggle('d-none', !perluProfil);
+
+        if (perluProfil) {
+            text.innerHTML = pesan[role.value];
+        }
+    }
+
+    role.addEventListener('change', toggle);
+    toggle();
+})();
+</script>
+@endpush
