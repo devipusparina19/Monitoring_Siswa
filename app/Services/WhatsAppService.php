@@ -4,64 +4,128 @@ namespace App\Services;
 
 use App\Models\WhatsappLog;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Throwable;
 
 class WhatsAppService
 {
-    /** 08123456789 / +62 812-3456-789 -> 628123456789 */
+    /**
+     * Mengubah format nomor Indonesia menjadi 62.
+     *
+     * Contoh:
+     * 08123456789     menjadi 628123456789
+     * +62 8123456789  menjadi 628123456789
+     */
     public static function normalize(?string $phone): ?string
     {
-        $n = preg_replace('/\D+/', '', (string) $phone);
+        $number = preg_replace('/\D+/', '', (string) $phone);
 
-        if ($n === '') return null;
-        if (str_starts_with($n, '0')) $n = '62' . substr($n, 1);
-        if (str_starts_with($n, '8')) $n = '62' . $n;
+        if ($number === '') {
+            return null;
+        }
 
-        return (strlen($n) >= 10 && str_starts_with($n, '62')) ? $n : null;
+        if (str_starts_with($number, '0')) {
+            $number = '62' . substr($number, 1);
+        } elseif (str_starts_with($number, '8')) {
+            $number = '62' . $number;
+        }
+
+        if (
+            !str_starts_with($number, '62') ||
+            strlen($number) < 10 ||
+            strlen($number) > 15
+        ) {
+            return null;
+        }
+
+        return $number;
     }
 
     /**
-     * true  = terkirim
-     * false = nomor tidak valid (tidak perlu dicoba ulang)
-     * throw = gagal dari provider (job akan mencoba ulang)
+     * Mengirim pesan WhatsApp melalui Fonnte API.
+     *
+     * true  = provider menerima pesan.
+     * false = nomor tidak valid.
+     * throw = terjadi kegagalan pengiriman.
      */
-    public function send(?string $phone, string $message, string $type = 'manual'): bool
-    {
+    public function send(
+        ?string $phone,
+        string $message,
+        string $type = 'manual'
+    ): bool {
         $to = self::normalize($phone);
 
-        if (! $to) {
+        // Nomor tidak valid tidak perlu dicoba ulang.
+        if (!$to) {
             WhatsappLog::create([
-                'type' => $type, 'target' => (string) $phone, 'message' => $message,
-                'status' => 'failed', 'response' => 'Nomor tidak valid',
+                'type' => $type,
+                'target' => (string) $phone,
+                'message' => $message,
+                'status' => 'failed',
+                'response' => 'Nomor WhatsApp tidak valid.',
             ]);
+
             return false;
         }
 
-        $log = WhatsappLog::create(['type' => $type, 'target' => $to, 'message' => $message]);
+        $url = config('whatsapp.url');
+        $token = config('whatsapp.token');
+
+        // Periksa konfigurasi sebelum menghubungi provider.
+        if (empty($url) || empty($token)) {
+            throw new RuntimeException(
+                'Konfigurasi WhatsApp API belum lengkap. Periksa URL dan token Fonnte.'
+            );
+        }
+
+        $log = WhatsappLog::create([
+            'type' => $type,
+            'target' => $to,
+            'message' => $message,
+            'status' => 'pending',
+            'response' => 'Menunggu respons Fonnte.',
+        ]);
 
         try {
-            $res = Http::withHeaders(['Authorization' => config('whatsapp.token')])
+            $response = Http::withHeaders([
+                    'Authorization' => $token,
+                ])
                 ->asForm()
-                ->timeout(20)
-                ->post(config('whatsapp.url'), [
-                    'target'      => $to,
-                    'message'     => $message,
+                ->connectTimeout(10)
+                ->timeout(30)
+                ->post($url, [
+                    'target' => $to,
+                    'message' => $message,
                     'countryCode' => '62',
-                    'typing'      => 'true', // meniru orang mengetik, lebih natural
                 ]);
 
-            $ok  = $res->successful() && $res->json('status') === true;
-            $raw = $res->body();
-        } catch (\Throwable $e) {
-            $ok  = false;
-            $raw = $e->getMessage();
+            $raw = $response->body();
+
+            $providerStatus = $response->json('status');
+
+            $success = $response->successful()
+                && in_array($providerStatus, [true, 1, 'true', '1'], true);
+
+            $log->update([
+                'status' => $success ? 'sent' : 'failed',
+                'response' => $raw,
+            ]);
+
+            if (!$success) {
+                throw new RuntimeException(
+                    "Fonnte gagal mengirim pesan ke {$to}: {$raw}"
+                );
+            }
+
+            return true;
+
+        } catch (Throwable $e) {
+            $log->update([
+                'status' => 'failed',
+                'response' => mb_substr($e->getMessage(), 0, 5000),
+            ]);
+
+            throw $e;
         }
-
-        $log->update(['status' => $ok ? 'sent' : 'failed', 'response' => $raw]);
-
-        if (! $ok) {
-            throw new \RuntimeException("Gagal kirim WA ke {$to}: {$raw}");
-        }
-
-        return true;
     }
 }

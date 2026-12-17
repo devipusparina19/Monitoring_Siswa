@@ -310,7 +310,17 @@
         .header-avatar:hover  { color: var(--white); box-shadow: 0 6px 16px rgba(23, 54, 93, .3); }
         .header-avatar:active { transform: scale(.94); }
 
-        .content-area { position: relative; z-index: 1; flex: 1; width: 100%; padding: 38px 44px 48px; }
+        /*
+         * PENTING (perbaikan modal gelap / tidak bisa diklik):
+         * .content-area dan .app-footer TIDAK BOLEH memakai z-index angka.
+         * z-index pada elemen ber-position membuat "stacking context" baru,
+         * sehingga modal Bootstrap yang berada di dalam konten terjebak di
+         * level 1 dan tampil DI BAWAH backdrop (z-index 1050) -> layar gelap
+         * dan tombol modal tidak bisa diklik.
+         * Dengan z-index: auto, konten tetap tampil di atas dekorasi latar
+         * karena urutan DOM-nya lebih belakang.
+         */
+        .content-area { position: relative; z-index: auto; flex: 1; width: 100%; padding: 38px 44px 48px; }
         .content-wrapper { width: 100%; max-width: 1560px; margin: 0 auto; }
 
         /* Komponen muncul bertahap, satu kali saat halaman dibuka.
@@ -333,7 +343,7 @@
         .content-wrapper .row > :nth-child(n+6) { animation-delay: .50s; }
 
         .app-footer {
-            position: relative; z-index: 1;
+            position: relative; z-index: auto;
             padding: 22px 44px; background: var(--white); border-top: 1px solid var(--line);
             color: var(--slate); font-size: 14.5px;
         }
@@ -360,10 +370,10 @@
         .card-body { padding: 26px; }
         .card-footer { background: transparent; border-top: 1px solid var(--line); padding: 14px 22px; }
 
-        /* Kartu yang berisi form/tabel tidak ikut terangkat saat hover,
+        /* Kartu yang berisi form/tabel/modal tidak ikut terangkat saat hover,
            supaya tidak bergeser ketika pengguna sedang mengisi atau membaca. */
         @media (hover: hover) {
-            .card:not(:has(form, table, input, select, textarea)):hover { transform: translateY(-4px); box-shadow: var(--sh-2); border-color: #CFDBE6; }
+            .card:not(:has(form, table, input, select, textarea, .modal)):hover { transform: translateY(-4px); box-shadow: var(--sh-2); border-color: #CFDBE6; }
         }
 
         /* Kartu ringkasan angka */
@@ -525,7 +535,10 @@
         .dropdown-item { min-height: 46px; display: flex; align-items: center; gap: 10px; border-radius: 10px; font-weight: 500; }
         .dropdown-item:hover, .dropdown-item:focus { background: var(--soft); color: var(--navy); }
 
-        /* Modal */
+        /* Modal
+           z-index dinaikkan di atas sidebar (1050) dan header; backdrop selalu di bawah modal. */
+        .modal-backdrop { --bs-backdrop-bg: #0F2238; --bs-backdrop-opacity: .55; z-index: 1080; }
+        .modal { z-index: 1090; }
         .modal.fade .modal-dialog { transform: translateY(22px) scale(.98); transition: transform var(--t-base) var(--ease); }
         .modal.show .modal-dialog { transform: none; }
         .modal-content { border: 0; border-radius: var(--r-lg); box-shadow: var(--sh-2); }
@@ -533,7 +546,6 @@
         .modal-title { font-weight: 800; color: var(--navy); font-size: 1.3rem; }
         .modal-body { padding: 24px; }
         .modal-footer { padding: 16px 24px; border-top: 1px solid var(--line); gap: 10px; }
-        .modal-backdrop { --bs-backdrop-bg: #0F2238; --bs-backdrop-opacity: .55; }
 
         .list-group { --bs-list-group-border-color: var(--line); --bs-list-group-border-radius: var(--r-md); }
         .list-group-item { padding: 14px 18px; }
@@ -728,6 +740,10 @@
             ['classrooms.index', 'classrooms.*', 'bi-building-fill', 'Data Kelas'],
             ['subjects.index', 'subjects.*', 'bi-journal-bookmark-fill', 'Mata Pelajaran'],
             ['assignments.index', 'assignments.*', 'bi-diagram-3-fill', 'Penugasan Guru'],
+        ]];
+
+        $groups[] = ['label' => 'Notifikasi', 'items' => [
+            ['wa-logs.index', 'wa-logs.*', 'bi-whatsapp', 'Riwayat WhatsApp'],
         ]];
     }
 
@@ -1062,6 +1078,17 @@
     var menuButton  = document.getElementById('menuButton');
     var calmMotion  = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    /* ---------- Modal: selalu dipindah ke <body> sebelum tampil ----------
+       Ini menjamin modal berada di atas backdrop dan bisa diklik,
+       di halaman mana pun modal itu ditulis (di dalam kartu, tabel, form, dll.).
+       Berlaku otomatis untuk semua modal, termasuk yang dibuat per baris data. */
+    document.addEventListener('show.bs.modal', function (e) {
+        var modal = e.target;
+        if (modal && modal.classList && modal.classList.contains('modal') && modal.parentNode !== document.body) {
+            document.body.appendChild(modal);
+        }
+    });
+
     /* ---------- Sidebar (drawer di HP) ---------- */
     function openSidebar() {
         sidebarEl.classList.add('show');
@@ -1162,7 +1189,7 @@
     (function () {
         // Angka ringkasan di dalam .card / .stat-value otomatis ikut beranimasi
         document.querySelectorAll('.card h1, .card h2, .card h3, .card h4, .card h5, .card .fw-bold, .card [class*="fs-"], .card [class*="display-"], .stat-value').forEach(function (el) {
-            if (el.hasAttribute('data-count') || el.children.length || el.closest('table, form')) { return; }
+            if (el.hasAttribute('data-count') || el.children.length || el.closest('table, form, .modal')) { return; }
             var t = el.textContent.trim();
             var n = null;
             if (/^\d{1,3}(\.\d{3})+$/.test(t)) { n = t.replace(/\./g, ''); }

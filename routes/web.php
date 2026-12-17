@@ -18,8 +18,8 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\VideoController;
 use App\Http\Controllers\WaLogController;
 use App\Http\Controllers\WaReminderController;
-// use App\Http\Controllers\WaWebhookController;
 
+// Halaman utama
 Route::get('/', function () {
     return redirect()->route('login');
 });
@@ -89,12 +89,12 @@ Route::middleware('auth')->group(function () {
         Route::resource('users', UserController::class)
             ->except(['show']);
 
-        // DATA GURU (termasuk halaman detail: gurus.show)
+        // DATA GURU
         Route::resource('gurus', GuruController::class);
 
         // DATA ORANG TUA
+        // Route show diaktifkan karena digunakan oleh OrangTuaController.
         Route::resource('orang-tua', OrangTuaController::class)
-            ->except(['show'])
             ->parameters([
                 'orang-tua' => 'orangTua',
             ]);
@@ -152,6 +152,13 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/riwayat-wa', [WaLogController::class, 'index'])
             ->name('wa-logs.index');
+
+        Route::delete('/riwayat-wa/semua', [WaLogController::class, 'destroyAll'])
+            ->name('wa-logs.destroy-all');
+
+        Route::delete('/riwayat-wa/{id}', [WaLogController::class, 'destroy'])
+            ->whereNumber('id')
+            ->name('wa-logs.destroy');
     });
 
     /*
@@ -168,8 +175,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/siswa-saya/{student}', [TeacherStudentController::class, 'show'])
             ->name('teacher.students.show');
 
-        Route::resource('developments', DevelopmentController::class)
-            ->except(['show']);
+        Route::resource('developments', DevelopmentController::class);
 
         Route::resource('videos', VideoController::class)
             ->only(['index', 'create', 'store', 'destroy']);
