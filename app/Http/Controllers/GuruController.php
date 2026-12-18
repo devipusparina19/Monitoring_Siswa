@@ -4,30 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\Guru;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class GuruController extends Controller
 {
-    /**
-     * Daftar guru + pencarian + ringkasan statistik.
-     */
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        $q = trim((string) $request->query('q'));
+        $q = trim((string) $request->query('q', ''));
 
         $gurus = Guru::query()
-            ->with('user')
+            ->with(['user', 'assignments.classroom'])
             ->withCount(['assignments', 'developments', 'videos'])
             ->when($q !== '', function ($query) use ($q) {
                 $query->where(function ($w) use ($q) {
                     $w->where('nama', 'like', "%{$q}%")
-                        ->orWhere('nip', 'like', "%{$q}%")
-                        ->orWhere('nomor_kontak', 'like', "%{$q}%")
-                        ->orWhereHas('user', fn ($u) =>
-                            $u->where('email', 'like', "%{$q}%")
-                        );
+                      ->orWhere('nip', 'like', "%{$q}%")
+                      ->orWhere('nomor_kontak', 'like', "%{$q}%")
+                      ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%"));
                 });
             })
             ->orderBy('nama')
@@ -35,152 +31,119 @@ class GuruController extends Controller
             ->withQueryString();
 
         $stats = [
-            'total' => Guru::count(),
-            'aktif' => Guru::whereHas('user', fn ($u) =>
-                $u->where('status_akun', 'aktif')
-            )->count(),
+            'total'           => Guru::count(),
+            'aktif'           => Guru::whereHas('user', fn ($u) => $u->where('status_akun', 'aktif'))->count(),
+            'belum_lengkap'   => Guru::where(function ($w) {
+                                    $w->whereNull('nip')->orWhere('nip', '')
+                                      ->orWhereNull('nomor_kontak')->orWhere('nomor_kontak', '');
+                                })->count(),
             'tanpa_penugasan' => Guru::doesntHave('assignments')->count(),
         ];
 
         return view('gurus.index', compact('gurus', 'stats', 'q'));
     }
 
-    /**
-     * Form tambah guru.
-     * Jika datang dari Data User (?user_id=...), akun langsung terpilih.
-     */
-    public function create(Request $request)
+    public function create(): View
     {
-        $guru = new Guru();
-        $users = $this->akunTersedia();
-
-        $dipilih = (int) $request->query('user_id');
-
-        if ($dipilih && $users->contains('id', $dipilih)) {
-            $guru->user_id = $dipilih;
-        }
-
-        return view('gurus.form', compact('guru', 'users'));
+        return view('gurus.form', [
+            'guru'  => new Guru(),
+            'users' => $this->akunTersedia(),
+        ]);
     }
 
-    /**
-     * Simpan guru baru.
-     */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        $validated = $this->normalize(
-            $request->validate($this->rules(), $this->messages())
-        );
+        $data = $this->validated($request);
 
-        $guru = Guru::create($validated);
+        Guru::create($data);
 
         return redirect()
-            ->route('gurus.show', $guru)
+            ->route('gurus.index')
             ->with('success', 'Data guru berhasil ditambahkan.');
     }
 
-    /**
-     * Detail lengkap guru.
-     */
-    public function show(Guru $guru)
+    public function show(Guru $guru): View
     {
-        $guru->load(['user', 'assignments.classroom', 'assignments.subject'])
-            ->loadCount(['assignments', 'developments', 'videos']);
+        $guru->load(['user', 'assignments.classroom'])
+             ->loadCount(['assignments', 'developments', 'videos']);
 
         $latestDevelopments = $guru->developments()
             ->with('student')
             ->latest('monitoring_date')
+            ->latest('id')
             ->limit(5)
             ->get();
 
         $latestVideos = $guru->videos()
-            ->latest()
+            ->latest('created_at')
             ->limit(5)
             ->get();
 
-        return view('gurus.show', compact(
-            'guru',
-            'latestDevelopments',
-            'latestVideos'
-        ));
+        return view('gurus.show', compact('guru', 'latestDevelopments', 'latestVideos'));
     }
 
-    /**
-     * Form edit guru.
-     */
-    public function edit(Guru $guru)
+    public function edit(Guru $guru): View
     {
-        $guru->load('user');
-
-        $users = $this->akunTersedia($guru);
-
-        return view('gurus.form', compact('guru', 'users'));
+        return view('gurus.form', [
+            'guru'  => $guru,
+            'users' => $this->akunTersedia($guru),
+        ]);
     }
 
-    /**
-     * Perbarui guru.
-     */
-    public function update(Request $request, Guru $guru)
+    public function update(Request $request, Guru $guru): RedirectResponse
     {
-        $validated = $this->normalize(
-            $request->validate($this->rules($guru), $this->messages())
-        );
+        $data = $this->validated($request, $guru);
 
-        $guru->update($validated);
+        $guru->update($data);
 
         return redirect()
             ->route('gurus.show', $guru)
             ->with('success', 'Data guru berhasil diperbarui.');
     }
 
-    /**
-     * Hapus guru (ditolak bila masih punya data kerja).
-     */
-    public function destroy(Guru $guru)
+    public function destroy(Guru $guru): RedirectResponse
     {
         $guru->loadCount(['assignments', 'developments', 'videos']);
 
-        if (
-            $guru->assignments_count > 0 ||
-            $guru->developments_count > 0 ||
-            $guru->videos_count > 0
-        ) {
+        $dipakai = ($guru->assignments_count + $guru->developments_count + $guru->videos_count) > 0;
+
+        if ($dipakai) {
             return redirect()
-                ->route('gurus.show', $guru)
-                ->with('error', 'Data guru tidak dapat dihapus karena masih memiliki penugasan, monitoring, atau video.');
+                ->route('gurus.index')
+                ->with('error', 'Guru tidak dapat dihapus karena masih memiliki penugasan, monitoring, atau video.');
         }
 
-        DB::transaction(function () use ($guru) {
-            $guru->delete();
-        });
+        $guru->delete();
 
         return redirect()
             ->route('gurus.index')
-            ->with('success', 'Data guru berhasil dihapus. Akun login tetap tersimpan dan bisa dihubungkan kembali.');
+            ->with('success', 'Data guru berhasil dihapus.');
     }
 
     /**
-     * Akun ber-role guru yang belum dipakai data guru lain.
+     * Akun berperan guru yang belum terhubung ke data guru mana pun.
+     * Saat edit, akun milik guru itu sendiri tetap ikut ditampilkan.
      */
     private function akunTersedia(?Guru $guru = null)
     {
-        $terpakai = Guru::query()
-            ->whereNotNull('user_id')
-            ->when($guru, fn ($q) => $q->where('id', '!=', $guru->id))
-            ->select('user_id');
+        return User::query()
+            ->where('role', 'guru')
+            ->where(function ($q) use ($guru) {
+                $q->whereDoesntHave('guru');
 
-        return User::where('role', 'guru')
-            ->whereNotIn('id', $terpakai)
+                if ($guru?->user_id) {
+                    $q->orWhere('id', $guru->user_id);
+                }
+            })
             ->orderBy('email')
             ->get();
     }
 
-    private function rules(?Guru $guru = null): array
+    private function validated(Request $request, ?Guru $guru = null): array
     {
-        return [
+        return $request->validate([
             'user_id' => [
                 'required',
-                'integer',
                 Rule::exists('users', 'id')->where('role', 'guru'),
                 Rule::unique('gurus', 'user_id')->ignore($guru?->id),
             ],
@@ -191,26 +154,14 @@ class GuruController extends Controller
                 'max:50',
                 Rule::unique('gurus', 'nip')->ignore($guru?->id),
             ],
-            'nomor_kontak' => ['nullable', 'string', 'max:20'],
-        ];
-    }
-
-    private function messages(): array
-    {
-        return [
-            'user_id.required' => 'Akun login guru wajib dipilih.',
-            'user_id.unique' => 'Akun login tersebut sudah terhubung dengan guru lain.',
-            'nama.required' => 'Nama guru wajib diisi.',
-            'nip.unique' => 'NIP sudah digunakan.',
-        ];
-    }
-
-    private function normalize(array $data): array
-    {
-        $data['nama'] = trim($data['nama']);
-        $data['nip'] = ($data['nip'] ?? null) ?: null;
-        $data['nomor_kontak'] = ($data['nomor_kontak'] ?? null) ?: null;
-
-        return $data;
+            'nomor_kontak' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
+        ], [
+            'user_id.required' => 'Akun login wajib dipilih.',
+            'user_id.exists'   => 'Akun yang dipilih tidak valid.',
+            'user_id.unique'   => 'Akun ini sudah terhubung dengan guru lain.',
+            'nama.required'    => 'Nama guru wajib diisi.',
+            'nip.unique'       => 'NIP ini sudah terdaftar.',
+            'nomor_kontak.regex' => 'Nomor kontak hanya boleh berisi angka, spasi, +, -, dan tanda kurung.',
+        ]);
     }
 }

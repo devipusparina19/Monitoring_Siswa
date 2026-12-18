@@ -8,198 +8,122 @@
 
 @push('styles')
 <style>
-    .users-card { overflow: hidden; }
-    .users-card-bottom {
-        padding: 16px 24px;
-        border-top: 1px solid var(--line);
-    }
-    .users-card-bottom:empty { display: none; }
-    .users-card-bottom .pagination { margin: 0; flex-wrap: wrap; }
-
-    /* Banner akun guru belum lengkap */
-    .guru-alert {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        flex-wrap: wrap;
-        margin-bottom: 16px;
-        padding: 14px 18px;
-        border: 1px solid #f3d9a0;
-        border-radius: 14px;
-        background: #fff7e3;
-        color: #7a5600;
+    .usr {
+        --u-navy:  var(--navy, #17365D);
+        --u-line:  var(--line, #E2E8F0);
+        --u-soft:  var(--soft, #EEF3F8);
+        --u-muted: #64748B;
+        --u-text:  #1E293B;
+        color: var(--u-text);
     }
 
-    .guru-alert strong { color: #5c4000; }
-
-    .role-tabs {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        padding: 16px 24px 0;
-    }
-
-    .role-tab {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 46px;
-        padding: 8px 16px;
-        border-radius: 999px;
-        background: var(--soft);
-        color: var(--navy);
-        font-weight: 700;
-        font-size: .95rem;
-        text-decoration: none;
-        transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-    }
-
-    .role-tab:hover { background: #DCE7F1; color: var(--navy); }
-
-    .role-tab .count {
-        padding: 1px 9px;
-        border-radius: 999px;
+    .usr-card {
         background: #fff;
-        font-size: .82rem;
+        border: 1px solid var(--u-line);
+        border-radius: 12px;
+        overflow: hidden;
     }
 
-    .role-tab.active { background: var(--navy); color: #fff; }
-    .role-tab.active .count { background: rgba(255,255,255,.2); color: #fff; }
-
-    .filter-bar {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        padding: 16px 24px 18px;
-        border-bottom: 1px solid var(--line);
+    /* Toolbar */
+    .usr-toolbar {
+        display: flex; flex-wrap: wrap; gap: 12px 16px;
+        align-items: center; justify-content: space-between;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--u-line);
     }
 
-    .filter-field { flex: 1 1 240px; min-width: 0; }
-    .filter-field .form-label { font-size: .9rem; margin-bottom: 6px; }
-    .filter-actions { display: flex; gap: 8px; }
-
-    .account { display: flex; align-items: center; gap: 14px; min-width: 0; }
-
-    .account-avatar {
-        width: 46px;
-        height: 46px;
-        flex: 0 0 46px;
-        display: grid;
-        place-items: center;
-        border-radius: 50%;
-        background: var(--soft);
-        color: var(--navy);
-        font-size: 17px;
-        font-weight: 800;
+    .usr-tabs {
+        display: inline-flex; gap: 2px; padding: 4px;
+        background: var(--u-soft); border-radius: 10px;
+        max-width: 100%;
     }
+    .usr-tab {
+        padding: 7px 14px; border-radius: 7px;
+        color: var(--u-muted); font-weight: 600; font-size: .9rem;
+        text-decoration: none; white-space: nowrap;
+    }
+    .usr-tab:hover { color: var(--u-navy); }
+    .usr-tab.active { background: #fff; color: var(--u-navy); box-shadow: 0 1px 2px rgba(15, 30, 60, .12); }
+    .usr-tab .n { margin-left: 6px; font-weight: 500; opacity: .7; }
+    .usr-tab:focus-visible { outline: 2px solid var(--u-navy); outline-offset: 1px; }
 
-    .account-email {
+    .usr-search { position: relative; flex: 1 1 260px; max-width: 340px; }
+    .usr-search i {
+        position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+        color: var(--u-muted); pointer-events: none;
+    }
+    .usr-search .form-control { padding-left: 36px; }
+
+    /* Tabel */
+    .usr-table { width: 100%; margin: 0; border-collapse: collapse; }
+    .usr-table th {
+        padding: 11px 20px; text-align: left;
+        background: #F8FAFC; color: var(--u-muted);
+        font-size: .85rem; font-weight: 600;
+        border-bottom: 1px solid var(--u-line);
+    }
+    .usr-table td { padding: 14px 20px; vertical-align: middle; border-bottom: 1px solid var(--u-line); }
+    .usr-table tbody tr:last-child td { border-bottom: 0; }
+    .usr-table tbody tr:hover { background: #FAFBFD; }
+
+    .usr-person { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .usr-avatar {
+        width: 40px; height: 40px; flex: 0 0 40px;
+        display: grid; place-items: center; border-radius: 50%;
+        background: var(--u-soft); color: var(--u-navy);
         font-weight: 700;
-        color: var(--navy);
-        line-height: 1.4;
-        overflow-wrap: anywhere;
+    }
+    .usr-name { display: block; font-weight: 700; color: var(--u-navy); text-decoration: none; line-height: 1.3; }
+    .usr-name:hover { text-decoration: underline; }
+    .usr-sub { display: block; font-size: .87rem; color: var(--u-muted); overflow-wrap: anywhere; }
+    .usr-you {
+        margin-left: 6px; padding: 1px 8px; border-radius: 6px;
+        background: var(--u-soft); color: var(--u-navy);
+        font-size: .75rem; font-weight: 600; vertical-align: 1px;
     }
 
-    .account-sub {
-        margin-top: 2px;
-        font-size: .85rem;
-        color: var(--muted, #718096);
-        overflow-wrap: anywhere;
+    .usr-role {
+        --dot: #64748B;
+        display: inline-flex; align-items: center; gap: 8px;
+        font-size: .9rem; font-weight: 600; white-space: nowrap;
     }
+    .usr-role::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+    .usr-role.admin     { --dot: #17365D; }
+    .usr-role.guru      { --dot: #2F80C0; }
+    .usr-role.orang_tua { --dot: #2E9C8A; }
 
-    .role {
-        display: inline-flex;
-        align-items: center;
-        padding: 6px 14px;
-        border-radius: 999px;
-        background: var(--tint);
-        color: var(--tone);
-        font-size: 14px;
-        font-weight: 700;
-        white-space: nowrap;
-    }
+    .usr-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+    .usr-actions form { margin: 0; }
 
-    .role.admin     { --tone: #17365D; --tint: #E1E9F2; }
-    .role.guru      { --tone: #2D5A87; --tint: #E6EFF8; }
-    .role.orang_tua { --tone: #526173; --tint: #EEF1F4; }
+    .usr-foot { padding: 14px 20px; border-top: 1px solid var(--u-line); }
+    .usr-foot .pagination { margin: 0; flex-wrap: wrap; }
 
-    .status {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 6px 12px;
-        border-radius: 999px;
-        font-size: 13px;
-        font-weight: 700;
-        white-space: nowrap;
-    }
+    .usr-empty { padding: 56px 24px; text-align: center; }
+    .usr-empty i { font-size: 2.2rem; color: var(--u-muted); }
+    .usr-empty h3 { margin: 12px 0 6px; font-size: 1.1rem; font-weight: 700; color: var(--u-navy); }
+    .usr-empty p { margin: 0 auto 16px; max-width: 380px; color: var(--u-muted); }
 
-    .status.aktif    { background: #E4F4EA; color: #247344; }
-    .status.nonaktif { background: #FCEAEA; color: #B43C3C; }
-
-    /* Status keterhubungan data guru */
-    .link-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        margin-top: 6px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    .link-badge.ok   { background: #E4F4EA; color: #247344; }
-    .link-badge.warn { background: #FFF1D6; color: #8A6100; }
-
-    .actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-
-    .actions form { margin: 0; }
-
+    /* Mobile: tabel menjadi kartu */
     @media (max-width: 767.98px) {
-        .table-stack td.cell-email,
-        .table-stack td.cell-actions {
-            display: block;
-            text-align: left;
-        }
+        .usr-toolbar { padding: 14px 16px; }
+        .usr-tabs { overflow-x: auto; width: 100%; }
+        .usr-search { max-width: none; flex-basis: 100%; }
 
-        .table-stack td.cell-email::before,
-        .table-stack td.cell-actions::before { display: none; }
+        .usr-table thead { display: none; }
+        .usr-table, .usr-table tbody, .usr-table tr, .usr-table td { display: block; width: 100%; }
+        .usr-table tr { padding: 14px 16px; border-bottom: 1px solid var(--u-line); }
+        .usr-table tbody tr:last-child { border-bottom: 0; }
+        .usr-table td { padding: 4px 0; border: 0; }
 
-        .table-stack td.cell-email { padding-bottom: 6px !important; }
+        .usr-table td.cell-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .usr-table td.cell-meta::before { content: attr(data-label); color: var(--u-muted); font-size: .87rem; }
 
-        .table-stack .actions {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-        }
+        .usr-table td.cell-person  { padding-bottom: 8px; }
+        .usr-table td.cell-actions { padding-top: 12px; }
+        .usr-actions { display: grid; grid-template-columns: repeat(3, 1fr); }
+        .usr-actions .btn { width: 100%; }
 
-        .table-stack .actions .btn { width: 100%; }
-        .table-stack .actions .btn-full { grid-column: 1 / -1; }
-
-        .role-tabs,
-        .filter-bar,
-        .users-card-bottom {
-            padding-left: 18px;
-            padding-right: 18px;
-        }
-
-        .role-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-        .role-tab { flex: 0 0 auto; }
-
-        .filter-actions { width: 100%; }
-        .filter-actions .btn { flex: 1; }
-
-        .guru-alert { flex-direction: column; align-items: stretch; }
-        .guru-alert .btn { width: 100%; }
+        .usr-foot { padding: 14px 16px; }
     }
 </style>
 @endpush
@@ -207,349 +131,176 @@
 @section('content')
 
 @php
-    $params = request()->except('page');
-
-    $tabs = [
-        ''          => ['Semua', 'bi-people-fill'],
-        'guru'      => ['Guru', 'bi-person-workspace'],
-        'orang_tua' => ['Orang Tua', 'bi-house-heart-fill'],
-        'admin'     => ['Admin', 'bi-shield-check'],
-    ];
-
-    $totalAll = $counts->sum();
+    $tabs      = ['' => 'Semua'] + \App\Models\User::ROLES;
+    $totalAll  = $counts->sum();
     $hasFilter = ($role ?? '') !== '' || ($q ?? '') !== '';
 @endphp
 
-<div class="page-head">
-    <p>
-        Kelola akun login admin, guru, dan orang tua.
-        Akun guru otomatis dihubungkan ke menu <strong>Data Guru</strong>
-        untuk melengkapi identitasnya.
-    </p>
+<div class="usr">
 
-    <div class="page-actions">
-        <a href="{{ route('users.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            Tambah User
-        </a>
-    </div>
-</div>
+    <div class="page-head">
+        <p>Kelola akun yang dapat masuk ke sistem beserta perannya.</p>
 
-@if(session('success'))
-    <div class="alert alert-success" role="alert">{{ session('success') }}</div>
-@endif
-
-@if(session('error'))
-    <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
-@endif
-
-@if(($guruTanpaData ?? 0) > 0)
-    <div class="guru-alert" role="status">
-        <div>
-            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-            <strong>{{ $guruTanpaData }} akun guru</strong>
-            belum dilengkapi identitasnya di Data Guru.
-        </div>
-
-        <a href="{{ route('gurus.create') }}" class="btn btn-primary btn-sm">
-            <i class="bi bi-person-plus" aria-hidden="true"></i>
-            Lengkapi sekarang
-        </a>
-    </div>
-@endif
-
-<div class="card users-card">
-
-    {{-- TAB PERAN --}}
-    <nav class="role-tabs" aria-label="Filter berdasarkan peran">
-        @foreach($tabs as $key => [$label, $icon])
-            @php
-                $p = $params;
-                unset($p['role']);
-
-                if ($key !== '') {
-                    $p['role'] = $key;
-                }
-
-                $isActive = ($role ?? '') === $key;
-            @endphp
-
-            <a
-                href="{{ route('users.index', $p) }}"
-                class="role-tab {{ $isActive ? 'active' : '' }}"
-                @if($isActive) aria-current="page" @endif
-            >
-                <i class="bi {{ $icon }}" aria-hidden="true"></i>
-                {{ $label }}
-                <span class="count">
-                    {{ $key === '' ? $totalAll : ($counts[$key] ?? 0) }}
-                </span>
+        <div class="page-actions">
+            <a href="{{ route('users.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                Tambah User
             </a>
-        @endforeach
-    </nav>
-
-    {{-- PENCARIAN --}}
-    <form method="GET" action="{{ route('users.index') }}" class="filter-bar" role="search">
-        @if($role)
-            <input type="hidden" name="role" value="{{ $role }}">
-        @endif
-
-        <div class="filter-field">
-            <label for="q" class="form-label">Cari email atau nama guru</label>
-            <input
-                type="search"
-                id="q"
-                name="q"
-                value="{{ $q }}"
-                class="form-control"
-                placeholder="Contoh: guru@sekolah.com atau Budi"
-            >
         </div>
+    </div>
 
-        <div class="filter-actions">
-            <button type="submit" class="btn btn-primary">
+    @if(session('success'))
+        <div class="alert alert-success" role="alert">{{ session('success') }}</div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+    @endif
+
+    <div class="usr-card">
+
+        <div class="usr-toolbar">
+
+            <nav class="usr-tabs" aria-label="Filter berdasarkan peran">
+                @foreach($tabs as $key => $label)
+                    @php
+                        $params   = array_filter(['role' => $key, 'q' => $q]);
+                        $isActive = ($role ?? '') === $key;
+                    @endphp
+
+                    <a href="{{ route('users.index', $params) }}"
+                       class="usr-tab {{ $isActive ? 'active' : '' }}"
+                       @if($isActive) aria-current="page" @endif>
+                        {{ $label }}<span class="n">{{ $key === '' ? $totalAll : ($counts[$key] ?? 0) }}</span>
+                    </a>
+                @endforeach
+            </nav>
+
+            <form method="GET" action="{{ route('users.index') }}" class="usr-search" role="search">
+                @if($role)
+                    <input type="hidden" name="role" value="{{ $role }}">
+                @endif
+
                 <i class="bi bi-search" aria-hidden="true"></i>
-                Cari
-            </button>
+                <label for="q" class="visually-hidden">Cari nama atau email</label>
+                <input type="search" id="q" name="q" value="{{ $q }}"
+                       class="form-control" placeholder="Cari nama atau email">
+            </form>
 
-            @if($hasFilter)
-                <a href="{{ route('users.index') }}" class="btn btn-secondary">Reset</a>
-            @endif
         </div>
-    </form>
 
-    @if($users->isEmpty())
+        @if($users->isEmpty())
 
-        <div class="empty-state">
-            <div class="empty-icon" aria-hidden="true">
-                <i class="bi {{ $hasFilter ? 'bi-search' : 'bi-people' }}"></i>
+            <div class="usr-empty">
+                <i class="bi {{ $hasFilter ? 'bi-search' : 'bi-people' }}" aria-hidden="true"></i>
+
+                @if($hasFilter)
+                    <h3>Tidak ada user yang cocok</h3>
+                    <p>Periksa kata kunci pencarian atau pilih peran lain.</p>
+                    <a href="{{ route('users.index') }}" class="btn btn-secondary">Tampilkan semua</a>
+                @else
+                    <h3>Belum ada user</h3>
+                    <p>Tambahkan akun pertama agar pengguna bisa masuk ke sistem.</p>
+                    <a href="{{ route('users.create') }}" class="btn btn-primary">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        Tambah User
+                    </a>
+                @endif
             </div>
 
-            @if($hasFilter)
-                <h3>Tidak ada akun yang cocok</h3>
-                <p>Coba ganti kata kunci atau tekan Reset untuk melihat semua akun.</p>
-                <a href="{{ route('users.index') }}" class="btn btn-primary">Reset pencarian</a>
-            @else
-                <h3>Belum ada akun</h3>
-                <p>Tambahkan akun agar guru atau orang tua bisa masuk ke sistem.</p>
-                <a href="{{ route('users.create') }}" class="btn btn-primary">
-                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                    Tambah User
-                </a>
-            @endif
-        </div>
+        @else
 
-    @else
-
-        <div class="table-responsive">
-            <table class="table table-hover table-stack align-middle">
+            <table class="usr-table">
                 <thead>
                     <tr>
-                        <th scope="col">Email Akun</th>
+                        <th scope="col">Pengguna</th>
                         <th scope="col">Peran</th>
-                        <th scope="col">Status Akun</th>
-                        <th scope="col">Aksi</th>
+                        <th scope="col">Dibuat</th>
+                        <th scope="col"><span class="visually-hidden">Aksi</span></th>
                     </tr>
                 </thead>
 
                 <tbody>
                     @foreach($users as $user)
-
-                        @php
-                            $roleLabel = match ($user->role) {
-                                'admin' => 'Administrator',
-                                'guru' => 'Guru',
-                                'orang_tua' => 'Orang Tua',
-                                default => 'Tidak diketahui',
-                            };
-
-                            $isGuru = $user->role === 'guru';
-                            $guru = $isGuru ? $user->guru : null;
-                        @endphp
+                        @php $isSelf = $user->id === auth()->id(); @endphp
 
                         <tr>
-                            <td class="cell-email" data-label="Email Akun">
-                                <div class="account">
-                                    <div class="account-avatar" aria-hidden="true">
-                                        {{ mb_strtoupper(mb_substr($guru->nama ?? $user->email, 0, 1)) }}
-                                    </div>
+                            <td class="cell-person">
+                                <div class="usr-person">
+                                    <div class="usr-avatar" aria-hidden="true">{{ $user->inisial }}</div>
 
                                     <div>
-                                        <div class="account-email">{{ $user->email }}</div>
-
-                                        @if($isGuru)
-                                            @if($guru)
-                                                <div class="account-sub">{{ $guru->nama }}</div>
-                                                <span class="link-badge ok">
-                                                    <i class="bi bi-link-45deg" aria-hidden="true"></i>
-                                                    Data guru lengkap
-                                                </span>
-                                            @else
-                                                <span class="link-badge warn">
-                                                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                                                    Data guru belum dilengkapi
-                                                </span>
-                                            @endif
-                                        @endif
+                                        <a href="{{ route('users.show', $user) }}" class="usr-name">
+                                            {{ $user->nama_tampil }}
+                                            @if($isSelf)<span class="usr-you">Anda</span>@endif
+                                        </a>
+                                        <span class="usr-sub">{{ $user->email }}</span>
                                     </div>
                                 </div>
                             </td>
 
-                            <td data-label="Peran">
-                                <span class="role {{ $user->role }}">{{ $roleLabel }}</span>
+                            <td class="cell-meta" data-label="Peran">
+                                <span class="usr-role {{ $user->role }}">{{ $user->role_label }}</span>
                             </td>
 
-                            <td data-label="Status Akun">
-                                @if($user->status_akun === 'aktif')
-                                    <span class="status aktif">
-                                        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-                                        Aktif
-                                    </span>
-                                @else
-                                    <span class="status nonaktif">
-                                        <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
-                                        Nonaktif
-                                    </span>
-                                @endif
+                            <td class="cell-meta" data-label="Dibuat">
+                                {{ $user->created_at?->translatedFormat('j M Y') ?? '-' }}
                             </td>
 
-                            <td class="cell-actions" data-label="Aksi">
-                                <div class="actions">
-
-                                    @if($isGuru)
-                                        @if($guru)
-                                            <a href="{{ route('gurus.show', $guru) }}"
-                                               class="btn btn-primary btn-sm btn-full"
-                                               aria-label="Lihat data guru {{ $guru->nama }}">
-                                                <i class="bi bi-eye" aria-hidden="true"></i>
-                                                Lihat Data Guru
-                                            </a>
-                                        @else
-                                            <a href="{{ route('gurus.create', ['user_id' => $user->id]) }}"
-                                               class="btn btn-warning btn-sm btn-full"
-                                               aria-label="Lengkapi data guru untuk {{ $user->email }}">
-                                                <i class="bi bi-person-plus" aria-hidden="true"></i>
-                                                Lengkapi Data Guru
-                                            </a>
-                                        @endif
-                                    @endif
+                            <td class="cell-actions">
+                                <div class="usr-actions">
+                                    <a href="{{ route('users.show', $user) }}"
+                                       class="btn btn-outline-secondary btn-sm"
+                                       aria-label="Lihat detail {{ $user->nama_tampil }}">
+                                        <i class="bi bi-eye" aria-hidden="true"></i>
+                                        Detail
+                                    </a>
 
                                     <a href="{{ route('users.edit', $user) }}"
-                                       class="btn btn-secondary btn-sm"
-                                       aria-label="Edit akun {{ $user->email }}">
+                                       class="btn btn-outline-primary btn-sm"
+                                       aria-label="Edit {{ $user->nama_tampil }}">
                                         <i class="bi bi-pencil-square" aria-hidden="true"></i>
                                         Edit
                                     </a>
 
-                                    @if($guru)
-                                        <button type="button"
-                                                class="btn btn-outline-danger btn-sm"
-                                                disabled
-                                                title="Hapus data guru terlebih dahulu di menu Data Guru">
+                                    @if($isSelf)
+                                        <button type="button" class="btn btn-outline-danger btn-sm" disabled
+                                                title="Akun yang sedang dipakai tidak dapat dihapus">
                                             <i class="bi bi-trash3" aria-hidden="true"></i>
                                             Hapus
                                         </button>
                                     @else
-                                        <form action="{{ route('users.destroy', $user) }}"
-                                              method="POST"
-                                              data-confirm-delete
-                                              data-name="{{ $user->email }}">
+                                        <form action="{{ route('users.destroy', $user) }}" method="POST"
+                                              onsubmit="return confirm(@js('Hapus akun ' . $user->nama_tampil . '? Tindakan ini tidak dapat dibatalkan.'))">
                                             @csrf
                                             @method('DELETE')
 
-                                            <button type="submit"
-                                                    class="btn btn-outline-danger btn-sm"
-                                                    aria-label="Hapus akun {{ $user->email }}">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm"
+                                                    aria-label="Hapus {{ $user->nama_tampil }}">
                                                 <i class="bi bi-trash3" aria-hidden="true"></i>
                                                 Hapus
                                             </button>
                                         </form>
                                     @endif
-
                                 </div>
                             </td>
                         </tr>
-
                     @endforeach
                 </tbody>
             </table>
-        </div>
 
-        <div class="users-card-bottom">
-            <p class="text-muted mb-2" role="status">
-                Menampilkan {{ $users->firstItem() }}&ndash;{{ $users->lastItem() }}
-                dari {{ $users->total() }} akun
-            </p>
+            <div class="usr-foot">
+                <p class="text-muted mb-2" role="status">
+                    Menampilkan {{ $users->firstItem() }}&ndash;{{ $users->lastItem() }}
+                    dari {{ $users->total() }} user
+                </p>
 
-            {{ $users->links() }}
-        </div>
-
-    @endif
-</div>
-
-{{-- MODAL KONFIRMASI HAPUS --}}
-<div class="modal fade" id="deleteModal" tabindex="-1"
-     aria-labelledby="deleteModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteModalTitle">Hapus akun ini?</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                {{ $users->links() }}
             </div>
 
-            <div class="modal-body">
-                Akun <strong id="deleteName"></strong> akan dihapus dari sistem.
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-danger" id="deleteConfirm">
-                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                    Ya, hapus
-                </button>
-            </div>
-
-        </div>
+        @endif
     </div>
+
 </div>
 
 @endsection
-
-@push('scripts')
-<script>
-(function () {
-    const modalEl = document.getElementById('deleteModal');
-    if (!modalEl) return;
-
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    const nameEl = document.getElementById('deleteName');
-    const confirmBtn = document.getElementById('deleteConfirm');
-    let pending = null;
-
-    document.querySelectorAll('form[data-confirm-delete]').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-            if (form.dataset.confirmed === '1') return;
-
-            e.preventDefault();
-            pending = form;
-            nameEl.textContent = form.dataset.name || 'ini';
-            modal.show();
-        });
-    });
-
-    confirmBtn.addEventListener('click', function () {
-        if (!pending) return;
-
-        pending.dataset.confirmed = '1';
-        confirmBtn.disabled = true;
-        pending.submit();
-    });
-
-    modalEl.addEventListener('hidden.bs.modal', function () {
-        pending = null;
-        confirmBtn.disabled = false;
-    });
-})();
-</script>
-@endpush

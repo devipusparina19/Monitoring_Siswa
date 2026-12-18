@@ -11,46 +11,71 @@
     /* ===== Statistik ===== */
     .g-stats {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 14px;
         margin-bottom: 18px;
     }
 
     .g-stat {
+        position: relative;
         display: flex;
         align-items: center;
         gap: 14px;
-        padding: 16px 18px;
+        padding: 18px;
         background: #fff;
         border: 1px solid var(--line, #e3e8ef);
-        border-radius: 16px;
+        border-radius: 18px;
+        overflow: hidden;
+        transition: transform .15s ease, box-shadow .15s ease;
     }
 
+    .g-stat:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(23, 51, 92, .08);
+    }
+
+    .g-stat::after {
+        content: "";
+        position: absolute;
+        right: -22px;
+        top: -22px;
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        background: currentColor;
+        opacity: .06;
+    }
+
+    .g-stat--blue   { color: #17335c; }
+    .g-stat--green  { color: #1b7a4b; }
+    .g-stat--amber  { color: #8a6100; }
+    .g-stat--violet { color: #5a3fb0; }
+
     .g-stat-icon {
-        width: 46px;
-        height: 46px;
-        flex: 0 0 46px;
+        width: 48px;
+        height: 48px;
+        flex: 0 0 48px;
         display: grid;
         place-items: center;
         border-radius: 14px;
-        background: var(--soft, #eaf0f8);
-        color: var(--navy, #17335c);
-        font-size: 1.3rem;
+        background: color-mix(in srgb, currentColor 12%, #fff);
+        color: inherit;
+        font-size: 1.35rem;
     }
 
     .g-stat-value {
-        font-size: 1.55rem;
+        font-size: 1.7rem;
         font-weight: 800;
         line-height: 1.1;
         color: var(--navy, #17335c);
     }
 
     .g-stat-label {
-        font-size: .84rem;
+        font-size: .82rem;
         color: var(--muted, #718096);
     }
 
-    /* ===== Toolbar pencarian ===== */
+    /* ===== Toolbar ===== */
     .g-toolbar {
         display: flex;
         gap: 10px;
@@ -67,9 +92,7 @@
         min-width: 0;
     }
 
-    .g-search .form-control {
-        min-width: 0;
-    }
+    .g-search .form-control { min-width: 0; }
 
     .g-total {
         margin-left: auto;
@@ -77,7 +100,7 @@
         color: var(--muted, #718096);
     }
 
-    /* ===== Identitas guru ===== */
+    /* ===== Identitas ===== */
     .g-account {
         display: flex;
         align-items: center;
@@ -92,8 +115,8 @@
         display: grid;
         place-items: center;
         border-radius: 50%;
-        background: var(--soft, #eaf0f8);
-        color: var(--navy, #17335c);
+        background: linear-gradient(135deg, #17335c, #2f5fa8);
+        color: #fff;
         font-size: 1.05rem;
         font-weight: 800;
     }
@@ -103,6 +126,8 @@
         font-weight: 700;
         line-height: 1.35;
     }
+
+    .g-name:hover { text-decoration: underline !important; }
 
     .g-email {
         color: var(--muted, #718096);
@@ -149,6 +174,37 @@
         font-weight: 600;
     }
 
+    /* ===== Kelengkapan ===== */
+    .g-progress {
+        min-width: 110px;
+    }
+
+    .g-progress-top {
+        display: flex;
+        justify-content: space-between;
+        font-size: .76rem;
+        font-weight: 700;
+        margin-bottom: 4px;
+        color: var(--navy, #17335c);
+    }
+
+    .g-bar {
+        height: 7px;
+        border-radius: 999px;
+        background: #e8edf4;
+        overflow: hidden;
+    }
+
+    .g-bar > span {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+    }
+
+    .g-bar--full > span { background: #1b9a5f; }
+    .g-bar--mid  > span { background: #e0a100; }
+    .g-bar--low  > span { background: #d9534f; }
+
     /* ===== Aksi ===== */
     .g-actions {
         display: flex;
@@ -168,7 +224,7 @@
     .g-item {
         padding: 16px;
         border: 1px solid var(--line, #e3e8ef);
-        border-radius: 16px;
+        border-radius: 18px;
         background: #fff;
     }
 
@@ -187,7 +243,7 @@
     }
 
     .g-meta dt {
-        font-size: .74rem;
+        font-size: .72rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: .03em;
@@ -221,9 +277,16 @@
 
     .g-bottom .pagination { margin: 0; flex-wrap: wrap; }
 
+    @media (max-width: 1199.98px) {
+        .g-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     @media (max-width: 767.98px) {
-        .g-stats { grid-template-columns: 1fr; gap: 10px; }
-        .g-stat { padding: 14px 16px; }
+        .g-stats { gap: 10px; }
+        .g-stat { padding: 14px; gap: 10px; }
+        .g-stat-icon { width: 40px; height: 40px; flex-basis: 40px; font-size: 1.1rem; }
+        .g-stat-value { font-size: 1.35rem; }
+        .g-stat-label { font-size: .74rem; }
         .g-toolbar { padding: 14px; }
         .g-total { margin-left: 0; width: 100%; }
         .g-bottom { padding: 14px; }
@@ -237,6 +300,20 @@
 @endpush
 
 @section('content')
+
+@php
+    // Hitung kelengkapan data guru: akun, NIP, kontak, penugasan (masing-masing 25%)
+    $hitungLengkap = function ($guru) {
+        $skor = 0;
+        if ($guru->user)              $skor += 25;
+        if (filled($guru->nip))       $skor += 25;
+        if (filled($guru->nomor_kontak)) $skor += 25;
+        if ($guru->assignments_count > 0) $skor += 25;
+        return $skor;
+    };
+
+    $kelasBar = fn ($p) => $p >= 100 ? 'g-bar--full' : ($p >= 50 ? 'g-bar--mid' : 'g-bar--low');
+@endphp
 
 <div class="page-head">
     <p>Kelola identitas guru, hubungkan dengan akun login, dan pantau penugasannya.</p>
@@ -259,26 +336,34 @@
 
 {{-- STATISTIK --}}
 <div class="g-stats">
-    <div class="g-stat">
+    <div class="g-stat g-stat--blue">
         <div class="g-stat-icon" aria-hidden="true"><i class="bi bi-people"></i></div>
         <div>
-            <div class="g-stat-value">{{ $stats['total'] }}</div>
+            <div class="g-stat-value">{{ $stats['total'] ?? 0 }}</div>
             <div class="g-stat-label">Total guru</div>
         </div>
     </div>
 
-    <div class="g-stat">
+    <div class="g-stat g-stat--green">
         <div class="g-stat-icon" aria-hidden="true"><i class="bi bi-person-check"></i></div>
         <div>
-            <div class="g-stat-value">{{ $stats['aktif'] }}</div>
+            <div class="g-stat-value">{{ $stats['aktif'] ?? 0 }}</div>
             <div class="g-stat-label">Akun aktif</div>
         </div>
     </div>
 
-    <div class="g-stat">
+    <div class="g-stat g-stat--amber">
+        <div class="g-stat-icon" aria-hidden="true"><i class="bi bi-exclamation-triangle"></i></div>
+        <div>
+            <div class="g-stat-value">{{ $stats['belum_lengkap'] ?? 0 }}</div>
+            <div class="g-stat-label">Data belum lengkap</div>
+        </div>
+    </div>
+
+    <div class="g-stat g-stat--violet">
         <div class="g-stat-icon" aria-hidden="true"><i class="bi bi-journal-x"></i></div>
         <div>
-            <div class="g-stat-value">{{ $stats['tanpa_penugasan'] }}</div>
+            <div class="g-stat-value">{{ $stats['tanpa_penugasan'] ?? 0 }}</div>
             <div class="g-stat-label">Belum ada penugasan</div>
         </div>
     </div>
@@ -347,6 +432,7 @@
                         <th scope="col">NIP</th>
                         <th scope="col">Kontak</th>
                         <th scope="col">Status Akun</th>
+                        <th scope="col">Kelengkapan</th>
                         <th scope="col" class="text-center">Penugasan</th>
                         <th scope="col" class="text-center">Monitoring</th>
                         <th scope="col" class="text-center">Video</th>
@@ -358,7 +444,8 @@
                     @foreach($gurus as $guru)
                         @php
                             $dipakai = ($guru->assignments_count + $guru->developments_count + $guru->videos_count) > 0;
-                            $status = $guru->user?->status_akun;
+                            $status  = $guru->user?->status_akun;
+                            $persen  = $hitungLengkap($guru);
                         @endphp
 
                         <tr>
@@ -383,12 +470,19 @@
 
                             <td>
                                 @if(! $guru->user)
-                                    <span class="g-badge g-badge--warn">Belum terhubung</span>
+                                    <span class="g-badge g-badge--warn"><i class="bi bi-link-45deg" aria-hidden="true"></i> Belum terhubung</span>
                                 @elseif($status === 'aktif')
-                                    <span class="g-badge g-badge--ok">Aktif</span>
+                                    <span class="g-badge g-badge--ok"><i class="bi bi-check-circle" aria-hidden="true"></i> Aktif</span>
                                 @else
-                                    <span class="g-badge g-badge--off">Nonaktif</span>
+                                    <span class="g-badge g-badge--off"><i class="bi bi-slash-circle" aria-hidden="true"></i> Nonaktif</span>
                                 @endif
+                            </td>
+
+                            <td>
+                                <div class="g-progress" title="Akun, NIP, kontak, dan penugasan">
+                                    <div class="g-progress-top"><span>Data</span><span>{{ $persen }}%</span></div>
+                                    <div class="g-bar {{ $kelasBar($persen) }}"><span style="width: {{ $persen }}%"></span></div>
+                                </div>
                             </td>
 
                             <td class="text-center"><span class="g-chip">{{ $guru->assignments_count }}</span></td>
@@ -447,7 +541,8 @@
             @foreach($gurus as $guru)
                 @php
                     $dipakai = ($guru->assignments_count + $guru->developments_count + $guru->videos_count) > 0;
-                    $status = $guru->user?->status_akun;
+                    $status  = $guru->user?->status_akun;
+                    $persen  = $hitungLengkap($guru);
                 @endphp
 
                 <article class="g-item">
@@ -481,6 +576,11 @@
                             <dd>{{ $guru->nomor_kontak ?: '-' }}</dd>
                         </div>
                     </dl>
+
+                    <div class="g-progress mb-3">
+                        <div class="g-progress-top"><span>Kelengkapan data</span><span>{{ $persen }}%</span></div>
+                        <div class="g-bar {{ $kelasBar($persen) }}"><span style="width: {{ $persen }}%"></span></div>
+                    </div>
 
                     <div class="g-chips">
                         <span class="g-chip"><i class="bi bi-diagram-3" aria-hidden="true"></i> {{ $guru->assignments_count }} penugasan</span>

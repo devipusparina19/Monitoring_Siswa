@@ -11,12 +11,65 @@ class ClassroomController extends Controller
 {
     public function index()
     {
-        $classrooms = Classroom::withCount('students')
+        $classrooms = Classroom::withCount([
+                'students',
+                'students as tanpa_ortu_count' => fn ($q) => $q->doesntHave('parents'),
+            ])
             ->with('homeroomAssignment.teacher')
             ->orderBy('name')
             ->paginate(15);
 
-        return view('classrooms.index', compact('classrooms'));
+        $stats = [
+            'kelas'      => Classroom::count(),
+            'siswa'      => Student::count(),
+            'tanpa_wali' => Classroom::doesntHave('homeroomAssignment')->count(),
+            'tanpa_ortu' => Student::doesntHave('parents')->count(),
+        ];
+
+        return view('classrooms.index', compact('classrooms', 'stats'));
+    }
+
+    public function show(Request $request, Classroom $classroom)
+    {
+        $request->validate([
+            'q'      => ['nullable', 'string', 'max:100'],
+            'parent' => ['nullable', 'in:none'],
+        ]);
+
+        $classroom->load([
+            'homeroomAssignment.teacher',
+            'assignments.teacher',
+            'assignments.subject',
+        ]);
+
+        $stats = [
+            'total'      => $classroom->students()->count(),
+            'laki'       => $classroom->students()->where('gender', 'L')->count(),
+            'perempuan'  => $classroom->students()->where('gender', 'P')->count(),
+            'tanpa_ortu' => $classroom->students()->doesntHave('parents')->count(),
+        ];
+
+        $students = $classroom->students()
+            ->with('parents.user')
+            ->when($request->q, function ($query, $term) {
+                $query->where(function ($w) use ($term) {
+                    $w->where('name', 'like', "%{$term}%")
+                        ->orWhere('nis', 'like', "%{$term}%")
+                        ->orWhereHas('parents', function ($p) use ($term) {
+                            $p->where('nama', 'like', "%{$term}%")
+                              ->orWhere('nomor_kontak', 'like', "%{$term}%");
+                        });
+                });
+            })
+            ->when(
+                $request->parent === 'none',
+                fn ($query) => $query->doesntHave('parents')
+            )
+            ->orderBy('name')
+            ->paginate(30)
+            ->withQueryString();
+
+        return view('classrooms.show', compact('classroom', 'students', 'stats'));
     }
 
     public function create()
@@ -60,7 +113,7 @@ class ClassroomController extends Controller
         $classroom->update($data);
 
         return redirect()
-            ->route('classrooms.index')
+            ->route('classrooms.show', $classroom)
             ->with('success', 'Kelas berhasil diperbarui.');
     }
 
@@ -82,6 +135,8 @@ class ClassroomController extends Controller
 
         $classroom->delete();
 
-        return back()->with('success', 'Kelas berhasil dihapus.');
+        return redirect()
+            ->route('classrooms.index')
+            ->with('success', 'Kelas berhasil dihapus.');
     }
 }

@@ -7,6 +7,7 @@ use App\Models\OrangTua;
 use App\Models\Student;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class StudentController extends Controller
@@ -19,6 +20,7 @@ class StudentController extends Controller
         $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
+            'parent' => ['nullable', 'in:none'],
         ]);
 
         $students = Student::with([
@@ -35,14 +37,52 @@ class StudentController extends Controller
                 $request->classroom_id,
                 fn ($query, $value) => $query->where('classroom_id', $value)
             )
+            ->when(
+                $request->parent === 'none',
+                fn ($query) => $query->doesntHave('parents')
+            )
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
 
+        $stats = [
+            'total'      => Student::count(),
+            'laki'       => Student::where('gender', 'L')->count(),
+            'perempuan'  => Student::where('gender', 'P')->count(),
+            'tanpa_ortu' => Student::doesntHave('parents')->count(),
+        ];
+
         return view('students.index', [
             'students' => $students,
             'classrooms' => Classroom::orderBy('name')->get(),
+            'stats' => $stats,
         ]);
+    }
+
+    /**
+     * Detail siswa.
+     */
+    public function show(Student $student)
+    {
+        $student->load(['classroom', 'parents.user']);
+
+        $relasi = collect(['developments', 'videos'])
+            ->filter(fn ($r) => method_exists($student, $r))
+            ->all();
+
+        if ($relasi) {
+            $student->loadCount($relasi);
+        }
+
+        $latestDevelopments = method_exists($student, 'developments')
+            ? $student->developments()->latest('monitoring_date')->latest('id')->limit(5)->get()
+            : collect();
+
+        $latestVideos = method_exists($student, 'videos')
+            ? $student->videos()->latest('created_at')->limit(5)->get()
+            : collect();
+
+        return view('students.show', compact('student', 'latestDevelopments', 'latestVideos'));
     }
 
     /**
@@ -69,7 +109,7 @@ class StudentController extends Controller
 
             unset($data['parent_ids']);
 
-            $student = Student::create($data);
+            $student = Student::create($this->withClassName($data));
 
             $student->parents()->sync($parentIds);
         });
@@ -105,13 +145,13 @@ class StudentController extends Controller
 
             unset($data['parent_ids']);
 
-            $student->update($data);
+            $student->update($this->withClassName($data));
 
             $student->parents()->sync($parentIds);
         });
 
         return redirect()
-            ->route('students.index')
+            ->route('students.show', $student)
             ->with('success', 'Data siswa berhasil diperbarui.');
     }
 
@@ -122,10 +162,12 @@ class StudentController extends Controller
     {
         $student->delete();
 
-        return back()->with(
-            'success',
-            'Siswa diarsipkan. Riwayat monitoring dan videonya tetap tersimpan.'
-        );
+        return redirect()
+            ->route('students.index')
+            ->with(
+                'success',
+                'Siswa diarsipkan. Riwayat monitoring dan videonya tetap tersimpan.'
+            );
     }
 
     /**
@@ -188,11 +230,26 @@ class StudentController extends Controller
     }
 
     /**
-     * Mengambil daftar orang tua untuk pilihan pada form siswa.
+     * Kolom lama students.class_name diisi otomatis dari kelas yang dipilih,
+     * supaya tetap sinkron dan tidak membuat simpan data gagal.
+     * Dilewati kalau kolomnya memang tidak ada.
+     */
+    private function withClassName(array $data): array
+    {
+        if (Schema::hasColumn('students', 'class_name')) {
+            $data['class_name'] = Classroom::whereKey($data['classroom_id'])->value('name');
+        }
+
+        return $data;
+    }
+
+    /**
+     * Daftar orang tua untuk pemilih pada form siswa,
+     * lengkap dengan anak-anaknya agar nama kembar bisa dibedakan.
      */
     private function parentOptions()
     {
-        return OrangTua::with('user')
+        return OrangTua::with(['user', 'children.classroom'])
             ->orderBy('nama')
             ->get();
     }

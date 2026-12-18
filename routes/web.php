@@ -85,11 +85,10 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:admin')->group(function () {
 
-        // AKUN LOGIN
-        Route::resource('users', UserController::class)
-            ->except(['show']);
+        // AKUN LOGIN (CRUD lengkap: index, create, store, show, edit, update, destroy)
+        Route::resource('users', UserController::class);
 
-        // DATA GURU
+        // DATA GURU (CRUD lengkap, termasuk halaman detail)
         Route::resource('gurus', GuruController::class);
 
         // DATA ORANG TUA
@@ -99,17 +98,14 @@ Route::middleware('auth')->group(function () {
                 'orang-tua' => 'orangTua',
             ]);
 
-        // DATA SISWA
-        Route::resource('students', StudentController::class)
-            ->except(['show']);
+        // DATA SISWA (CRUD lengkap, termasuk halaman detail)
+        Route::resource('students', StudentController::class);
 
-        // DATA KELAS
-        Route::resource('classrooms', ClassroomController::class)
-            ->except(['show']);
+        // DATA KELAS (CRUD lengkap, detail menampilkan siswa dan orang tua)
+        Route::resource('classrooms', ClassroomController::class);
 
-        // DATA MATA PELAJARAN
-        Route::resource('subjects', SubjectController::class)
-            ->except(['show']);
+        // DATA MATA PELAJARAN (CRUD lengkap, detail menampilkan guru pengajar)
+        Route::resource('subjects', SubjectController::class);
 
         /*
         |--------------------------------------------------------------------------

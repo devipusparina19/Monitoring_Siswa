@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +15,8 @@ class Guru extends Model
         'nip',
         'nomor_kontak',
     ];
+
+    /* ---------- Relasi ---------- */
 
     public function user(): BelongsTo
     {
@@ -33,5 +36,40 @@ class Guru extends Model
     public function videos(): HasMany
     {
         return $this->hasMany(Video::class, 'teacher_id');
+    }
+
+    /* ---------- Kelengkapan profil ---------- */
+
+    // Persentase kolom identitas yang terisi (nama, NIP, nomor kontak).
+    public function getKelengkapanAttribute(): int
+    {
+        $terisi = collect([$this->nama, $this->nip, $this->nomor_kontak])
+            ->filter(fn ($v) => filled($v))
+            ->count();
+
+        return (int) round($terisi / 3 * 100);
+    }
+
+    public function isLengkap(): bool
+    {
+        return $this->kelengkapan === 100;
+    }
+
+    public function scopeBelumLengkap(Builder $query): Builder
+    {
+        return $query->where(function ($w) {
+            $w->whereNull('nip')->orWhere('nip', '')
+              ->orWhereNull('nomor_kontak')->orWhere('nomor_kontak', '');
+        });
+    }
+
+    /* ---------- Pemakaian data ---------- */
+
+    // True bila guru sudah punya penugasan, monitoring, atau video.
+    public function isDipakai(): bool
+    {
+        return $this->assignments()->exists()
+            || $this->developments()->exists()
+            || $this->videos()->exists();
     }
 }
