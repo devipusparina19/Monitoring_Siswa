@@ -9,6 +9,7 @@ class Video extends Model
 {
     protected $fillable = [
         'student_id',
+        'development_id',
         'teacher_id',
         'title',
         'youtube_url',
@@ -17,67 +18,55 @@ class Video extends Model
         'description',
     ];
 
-    /* ---------- Relasi Siswa ---------- */
-
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
     }
-
-    /* ---------- Relasi Guru ---------- */
 
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(Guru::class, 'teacher_id');
     }
 
-    /* ---------- ID Video YouTube ---------- */
+    public function development(): BelongsTo
+    {
+        return $this->belongsTo(Development::class);
+    }
+
+    /**
+     * Ambil ID video dari tautan YouTube (watch, youtu.be, shorts, embed, live).
+     */
+    public static function extractYoutubeId(?string $url): ?string
+    {
+        if (empty($url)) {
+            return null;
+        }
+
+        $pattern = '~(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/))([A-Za-z0-9_-]{11})~';
+
+        return preg_match($pattern, $url, $match) ? $match[1] : null;
+    }
 
     public function getYoutubeIdAttribute(): ?string
     {
-        return $this->youtube_video_id ?: self::extractYoutubeId($this->youtube_url);
+        return ! empty($this->youtube_video_id)
+            ? $this->youtube_video_id
+            : self::extractYoutubeId($this->youtube_url);
     }
 
-    public static function extractYoutubeId(?string $url): ?string
+    public function getWatchUrlAttribute(): ?string
     {
-        if (!$url) {
-            return null;
+        if ($this->youtube_id) {
+            return 'https://www.youtube.com/watch?v=' . $this->youtube_id;
         }
 
-        $parts = parse_url(trim($url));
+        return $this->youtube_url ?: null;
+    }
 
-        if (!$parts || empty($parts['host'])) {
-            return null;
-        }
-
-        if (!in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)) {
-            return null;
-        }
-
-        $host = strtolower(preg_replace('/^www\./', '', $parts['host']));
-        $path = $parts['path'] ?? '';
-        $id = null;
-
-        if ($host === 'youtu.be') {
-            $id = trim($path, '/');
-        } elseif (in_array($host, [
-            'youtube.com',
-            'm.youtube.com',
-            'music.youtube.com',
-            'youtube-nocookie.com',
-        ], true)) {
-            if (!empty($parts['query'])) {
-                parse_str($parts['query'], $query);
-                $id = is_string($query['v'] ?? null) ? $query['v'] : null;
-            }
-
-            if (!$id && preg_match('#^/(embed|shorts|live|v)/([^/?]+)#', $path, $m)) {
-                $id = $m[2];
-            }
-        }
-
-        return ($id && preg_match('/^[A-Za-z0-9_-]{11}$/', $id))
-            ? $id
+    public function getThumbnailUrlAttribute(): ?string
+    {
+        return $this->youtube_id
+            ? 'https://i.ytimg.com/vi/' . $this->youtube_id . '/hqdefault.jpg'
             : null;
     }
 }

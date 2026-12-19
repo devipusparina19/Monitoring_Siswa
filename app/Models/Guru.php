@@ -40,10 +40,11 @@ class Guru extends Model
 
     /* ---------- Kelengkapan profil ---------- */
 
-    // Persentase kolom identitas yang terisi (nama, NIP, nomor kontak).
+    // Persentase data wajib yang terisi: akun login, nama, dan nomor kontak.
+    // NIP bersifat opsional, jadi tidak ikut dihitung.
     public function getKelengkapanAttribute(): int
     {
-        $terisi = collect([$this->nama, $this->nip, $this->nomor_kontak])
+        $terisi = collect([$this->user_id, $this->nama, $this->nomor_kontak])
             ->filter(fn ($v) => filled($v))
             ->count();
 
@@ -55,10 +56,21 @@ class Guru extends Model
         return $this->kelengkapan === 100;
     }
 
+    // Guru dengan data lengkap (NIP tidak wajib).
+    // Dipakai untuk mengisi pilihan guru di halaman Penugasan.
+    public function scopeLengkap(Builder $query): Builder
+    {
+        return $query->whereNotNull('user_id')
+            ->whereNotNull('nama')->where('nama', '!=', '')
+            ->whereNotNull('nomor_kontak')->where('nomor_kontak', '!=', '');
+    }
+
+    // Kebalikan dari scopeLengkap.
     public function scopeBelumLengkap(Builder $query): Builder
     {
         return $query->where(function ($w) {
-            $w->whereNull('nip')->orWhere('nip', '')
+            $w->whereNull('user_id')
+              ->orWhereNull('nama')->orWhere('nama', '')
               ->orWhereNull('nomor_kontak')->orWhere('nomor_kontak', '');
         });
     }

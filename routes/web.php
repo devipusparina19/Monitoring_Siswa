@@ -111,16 +111,35 @@ Route::middleware('auth')->group(function () {
         |--------------------------------------------------------------------------
         | PENUGASAN GURU
         |--------------------------------------------------------------------------
+        | index, store, show (lihat), edit (ubah), update, destroy.
+        | Form tambah ada di halaman daftar, jadi "create" tidak dipakai.
+        | URL: /penugasan, nama route: assignments.*
         */
 
-        Route::get('/penugasan', [AssignmentController::class, 'index'])
-            ->name('assignments.index');
+        Route::prefix('penugasan')->name('assignments.')->group(function () {
 
-        Route::post('/penugasan', [AssignmentController::class, 'store'])
-            ->name('assignments.store');
+            Route::get('/', [AssignmentController::class, 'index'])
+                ->name('index');
 
-        Route::delete('/penugasan/{assignment}', [AssignmentController::class, 'destroy'])
-            ->name('assignments.destroy');
+            Route::post('/', [AssignmentController::class, 'store'])
+                ->name('store');
+
+            Route::get('/{assignment}', [AssignmentController::class, 'show'])
+                ->whereNumber('assignment')
+                ->name('show');
+
+            Route::get('/{assignment}/ubah', [AssignmentController::class, 'edit'])
+                ->whereNumber('assignment')
+                ->name('edit');
+
+            Route::put('/{assignment}', [AssignmentController::class, 'update'])
+                ->whereNumber('assignment')
+                ->name('update');
+
+            Route::delete('/{assignment}', [AssignmentController::class, 'destroy'])
+                ->whereNumber('assignment')
+                ->name('destroy');
+        });
 
         /*
         |--------------------------------------------------------------------------

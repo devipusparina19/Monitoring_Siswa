@@ -748,10 +748,11 @@
     }
 
     if ($role === 'guru') {
+        // Video rekomendasi kini diinput langsung di Monitoring Siswa,
+        // jadi menu "Video Pembelajaran" tidak ditampilkan lagi.
         $groups[] = ['label' => 'Pembelajaran', 'items' => [
             ['teacher.students.index', 'teacher.students.*', 'bi-people-fill', 'Siswa Saya'],
             ['developments.index', 'developments.*', 'bi-clipboard2-check-fill', 'Monitoring Siswa'],
-            ['videos.index', 'videos.*', 'bi-play-circle-fill', 'Video Pembelajaran'],
         ]];
     }
 

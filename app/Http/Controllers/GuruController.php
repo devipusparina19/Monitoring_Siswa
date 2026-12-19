@@ -33,10 +33,8 @@ class GuruController extends Controller
         $stats = [
             'total'           => Guru::count(),
             'aktif'           => Guru::whereHas('user', fn ($u) => $u->where('status_akun', 'aktif'))->count(),
-            'belum_lengkap'   => Guru::where(function ($w) {
-                                    $w->whereNull('nip')->orWhere('nip', '')
-                                      ->orWhereNull('nomor_kontak')->orWhere('nomor_kontak', '');
-                                })->count(),
+            // NIP tidak wajib, jadi tidak ikut menentukan "belum lengkap"
+            'belum_lengkap'   => Guru::belumLengkap()->count(),
             'tanpa_penugasan' => Guru::doesntHave('assignments')->count(),
         ];
 
@@ -59,7 +57,7 @@ class GuruController extends Controller
 
         return redirect()
             ->route('gurus.index')
-            ->with('success', 'Data guru berhasil ditambahkan.');
+            ->with('success', 'Data guru berhasil ditambahkan dan otomatis tersedia di halaman Penugasan Guru.');
     }
 
     public function show(Guru $guru): View
@@ -154,13 +152,15 @@ class GuruController extends Controller
                 'max:50',
                 Rule::unique('gurus', 'nip')->ignore($guru?->id),
             ],
-            'nomor_kontak' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
+            // Wajib diisi supaya guru langsung bisa dipakai di Penugasan (NIP tetap opsional)
+            'nomor_kontak' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
         ], [
             'user_id.required' => 'Akun login wajib dipilih.',
             'user_id.exists'   => 'Akun yang dipilih tidak valid.',
             'user_id.unique'   => 'Akun ini sudah terhubung dengan guru lain.',
             'nama.required'    => 'Nama guru wajib diisi.',
             'nip.unique'       => 'NIP ini sudah terdaftar.',
+            'nomor_kontak.required' => 'Nomor kontak wajib diisi.',
             'nomor_kontak.regex' => 'Nomor kontak hanya boleh berisi angka, spasi, +, -, dan tanda kurung.',
         ]);
     }

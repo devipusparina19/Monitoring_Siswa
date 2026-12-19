@@ -8,13 +8,69 @@
 
 @push('styles')
     @include('partials.ui-extras')
+
+    <style>
+        /* ---------- Video di dalam kartu catatan ---------- */
+        .vid-player {
+            position: relative;
+            aspect-ratio: 16 / 9;
+            max-width: 520px;
+            border-radius: .75rem;
+            overflow: hidden;
+            background: #0f172a;
+        }
+
+        .vid-player img,
+        .vid-player iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            object-fit: cover;
+        }
+
+        .vid-play {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            border: 0;
+            background: linear-gradient(to top, rgba(15, 23, 42, .5), rgba(15, 23, 42, .05));
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .vid-play span {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: rgba(220, 38, 38, .95);
+            font-size: 1.8rem;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+            transition: transform .15s ease;
+        }
+
+        .vid-play:hover span { transform: scale(1.08); }
+    </style>
 @endpush
 
 @section('content')
 
 @php
     $bySubject = $student->developments->groupBy('subject')->map->count()->sortDesc();
-    $latest = $student->developments->first();
+    $latest    = $student->developments->first();
+
+    // Jumlah video = catatan yang punya video yang valid
+    $jumlahVideo = $student->developments
+        ->filter(fn ($d) => $d->video?->youtube_id
+            ?? \App\Models\Video::extractYoutubeId($d->video_url))
+        ->count();
 @endphp
 
 {{-- PEMILIH ANAK (hanya jika punya lebih dari satu anak) --}}
@@ -67,7 +123,7 @@
     </div>
 
     <div class="mini-stat">
-        <span class="v">{{ $student->videos->count() }}</span>
+        <span class="v">{{ $jumlahVideo }}</span>
         <span class="l">Video rekomendasi</span>
     </div>
 
@@ -99,6 +155,13 @@
 
             <ol class="timeline">
                 @foreach($student->developments as $development)
+
+                    @php
+                        // Video milik catatan ini (tabel videos), cadangan: kolom video_url
+                        $youtubeId = $development->video?->youtube_id
+                            ?? \App\Models\Video::extractYoutubeId($development->video_url);
+                    @endphp
+
                     <li class="tl-item">
 
                         <span class="tl-dot" aria-hidden="true"></span>
@@ -134,6 +197,25 @@
                                 </div>
                             @endif
 
+                            {{-- VIDEO REKOMENDASI (di dalam kartu tanggalnya) --}}
+                            @if($youtubeId)
+                                <span class="tl-label mt-3">Video rekomendasi belajar</span>
+
+                                <div class="vid-player" data-video-id="{{ $youtubeId }}" data-title="Video {{ $development->subject }}">
+                                    <img src="https://i.ytimg.com/vi/{{ $youtubeId }}/hqdefault.jpg"
+                                         alt="Thumbnail video {{ $development->subject }}" loading="lazy">
+
+                                    <button type="button" class="vid-play" aria-label="Putar video {{ $development->subject }}">
+                                        <span><i class="bi bi-play-fill" aria-hidden="true"></i></span>
+                                    </button>
+                                </div>
+
+                                <a href="https://www.youtube.com/watch?v={{ $youtubeId }}"
+                                   target="_blank" rel="noopener noreferrer" class="small d-inline-block mt-2">
+                                    Buka di YouTube <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                </a>
+                            @endif
+
                         </article>
 
                     </li>
@@ -147,13 +229,15 @@
     {{-- SAMPING --}}
     <div class="col-12 col-lg-4">
 
+        {{-- AKTIVITAS PER MINGGU --}}
         <div class="card mb-4">
             <div class="card-body">
-                <h3 class="panel-title">Aktivitas 6 Bulan Terakhir</h3>
+                <h3 class="panel-title">Aktivitas 8 Minggu Terakhir</h3>
+                <p class="cell-muted small mb-3">Monitoring dilakukan seminggu sekali (tiap Jumat). Tanggal di bawah batang adalah hari Jumat pada minggu tersebut.</p>
 
-                <div class="mini-bars" role="img" aria-label="Jumlah catatan perkembangan per bulan">
+                <div class="mini-bars" role="img" aria-label="Jumlah catatan perkembangan per minggu">
                     @foreach($activity as $row)
-                        <div class="mini-bar">
+                        <div class="mini-bar" title="Minggu Jumat, {{ $row['label'] }}: {{ $row['count'] }} catatan">
                             <b>{{ $row['count'] }}</b>
                             <div class="bar-track">
                                 <div class="bar-fill {{ $row['count'] === 0 ? 'is-zero' : '' }}" style="height: {{ $row['count'] === 0 ? 4 : $row['percent'] }}%"></div>
@@ -183,78 +267,26 @@
 
 </div>
 
-{{-- VIDEO --}}
-<section aria-labelledby="videoTitle">
-
-    <h3 class="panel-title" id="videoTitle">Video Pembelajaran dari Guru</h3>
-
-    @if($student->videos->isEmpty())
-
-        <div class="card">
-            <div class="empty-state">
-                <div class="empty-icon" aria-hidden="true"><i class="bi bi-play-circle"></i></div>
-                <h3>Belum ada video rekomendasi</h3>
-                <p>Video akan muncul di sini setelah guru merekomendasikannya.</p>
-            </div>
-        </div>
-
-    @else
-
-        <div class="row g-4">
-
-            @foreach($student->videos as $video)
-
-                <div class="col-12 col-md-6">
-                    <div class="card h-100">
-                        <div class="card-body">
-
-                            @if($video->youtube_id)
-                                <div class="video-frame">
-                                    <iframe
-                                        src="https://www.youtube.com/embed/{{ $video->youtube_id }}"
-                                        title="{{ $video->title }}"
-                                        loading="lazy"
-                                        allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                        allowfullscreen>
-                                    </iframe>
-                                </div>
-                            @else
-                                <div class="video-frame is-fallback">
-                                    <div>
-                                        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                                        Link video tidak dapat ditampilkan.
-                                    </div>
-                                </div>
-                            @endif
-
-                            <div class="video-title">{{ $video->title }}</div>
-
-                            <div class="chip-list">
-                                <span class="chip is-primary">
-                                    <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
-                                    {{ $video->material }}
-                                </span>
-
-                                <span class="chip">
-                                    <i class="bi bi-person" aria-hidden="true"></i>
-                                    {{ $video->teacher?->nama ?? 'Guru' }}
-                                </span>
-                            </div>
-
-                            @if($video->description)
-                                <p class="text-muted mt-3 mb-0">{{ $video->description }}</p>
-                            @endif
-
-                        </div>
-                    </div>
-                </div>
-
-            @endforeach
-
-        </div>
-
-    @endif
-
-</section>
-
 @endsection
+
+@push('scripts')
+<script>
+    // Klik thumbnail untuk memutar video di tempat (embed YouTube)
+    document.querySelectorAll('.vid-player').forEach(function (box) {
+        var button = box.querySelector('.vid-play');
+        if (!button) return;
+
+        button.addEventListener('click', function () {
+            var iframe = document.createElement('iframe');
+            iframe.src = 'https://www.youtube.com/embed/' + box.dataset.videoId + '?autoplay=1&rel=0';
+            iframe.title = box.dataset.title;
+            iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+            iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+            iframe.allowFullscreen = true;
+
+            box.innerHTML = '';
+            box.appendChild(iframe);
+        });
+    });
+</script>
+@endpush

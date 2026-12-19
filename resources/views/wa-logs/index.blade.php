@@ -36,9 +36,9 @@
     <div class="card-body">
         <form action="{{ route('wa-logs.index') }}" method="GET" class="row g-3 align-items-end">
             <div class="col-md-6 col-xl-4">
-                <label for="search" class="form-label">Cari nomor atau isi pesan</label>
+                <label for="search" class="form-label">Cari nomor, nama, atau isi pesan</label>
                 <input type="text" id="search" name="search" class="form-control"
-                       value="{{ request('search') }}" placeholder="Contoh: 62812...">
+                       value="{{ request('search') }}" placeholder="Contoh: 62812... atau nama anak / orang tua">
             </div>
             <div class="col-md-6 col-xl-2">
                 <label for="type" class="form-label">Jenis</label>
@@ -121,11 +121,25 @@
                             str_contains($res, 'disconnect')    => 'WhatsApp sekolah terputus. Sambungkan ulang di Fonnte.',
                             default                             => 'Periksa nomor tujuan dan WhatsApp sekolah, lalu coba lagi.',
                         };
+
+                        // Data penerima (orang tua), anak, dan kelas dari controller
+                        $p = $penerima[$log->id] ?? null;
+                        $daftarAnak = $p ? collect($p['anak'])->pluck('nama')->filter()->join(', ') : '';
                     @endphp
                     <tr>
                         <td data-label="No.">{{ $logs->firstItem() + $loop->index }}</td>
                         <td data-label="Waktu">{{ $log->created_at?->format('d/m/Y H:i') }}</td>
-                        <td data-label="Nomor">{{ $log->target ?: '-' }}</td>
+                        <td data-label="Nomor">
+                            {{ $log->target ?: '-' }}
+                            @if ($p)
+                                <div class="small text-muted">
+                                    {{ $p['ortu'] ?: 'Orang tua' }}
+                                    @if ($daftarAnak !== '')
+                                        (orang tua {{ $daftarAnak }})
+                                    @endif
+                                </div>
+                            @endif
+                        </td>
                         <td data-label="Jenis">{{ $jenis }}</td>
                         <td data-label="Hasil">
                             <span class="badge bg-{{ $warna }}">{{ $teks }}</span>
@@ -151,8 +165,33 @@
                     <tr class="collapse" id="detail{{ $log->id }}">
                         <td colspan="6">
                             <div class="text-start w-100">
+
+                                <strong>Penerima pesan:</strong>
+                                @if ($p)
+                                    <div class="mt-1 mb-3">
+                                        <div class="small text-muted">Nama orang tua</div>
+                                        <div class="mb-2">{{ $p['ortu'] ?: '-' }}</div>
+
+                                        <div class="small text-muted">Nama anak dan kelas</div>
+                                        @forelse ($p['anak'] as $anak)
+                                            <div>
+                                                {{ $anak['nama'] ?: '-' }}
+                                                <span class="text-muted">- Kelas {{ $anak['kelas'] ?: '-' }}</span>
+                                            </div>
+                                        @empty
+                                            <div>-</div>
+                                        @endforelse
+                                    </div>
+                                @else
+                                    <div class="text-muted mt-1 mb-3">
+                                        Data anak tidak ditemukan untuk nomor {{ $log->target ?: '-' }}.
+                                        Mungkin pesan ini untuk guru, nomor orang tua sudah berubah, atau datanya sudah dihapus.
+                                    </div>
+                                @endif
+
                                 <strong>Isi pesan:</strong>
                                 <div style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ $log->message ?: '-' }}</div>
+
                                 @if ($log->response)
                                     <details class="mt-2">
                                         <summary class="text-muted">Detail teknis (untuk pembuat sistem)</summary>
