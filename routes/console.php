@@ -2,9 +2,6 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('monitoring:reminder')
-    ->weeklyOn(
-        5,
-        '16:00'
-    )
+Schedule::command('wa:send-reminders')
+    ->everyMinute()
     ->timezone('Asia/Makassar');

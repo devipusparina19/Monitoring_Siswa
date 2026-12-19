@@ -742,7 +742,8 @@
             ['assignments.index', 'assignments.*', 'bi-diagram-3-fill', 'Penugasan Guru'],
         ]];
 
-        $groups[] = ['label' => 'Notifikasi', 'items' => [
+                $groups[] = ['label' => 'Notifikasi', 'items' => [
+            ['wa-reminders.index', 'wa-reminders.*', 'bi-bell-fill', 'Pengingat WhatsApp'],
             ['wa-logs.index', 'wa-logs.*', 'bi-whatsapp', 'Riwayat WhatsApp'],
         ]];
     }

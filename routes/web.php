@@ -15,7 +15,6 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherStudentController;
 use App\Http\Controllers\UserController;
-use App\Http\Controllers\VideoController;
 use App\Http\Controllers\WaLogController;
 use App\Http\Controllers\WaReminderController;
 
@@ -143,22 +142,20 @@ Route::middleware('auth')->group(function () {
 
         /*
         |--------------------------------------------------------------------------
-        | PENGINGAT WHATSAPP
+        | PENGINGAT WHATSAPP KE GURU
         |--------------------------------------------------------------------------
+        | Jadwal dijalankan otomatis oleh scheduler (routes/console.php).
+        | "Kirim sekarang" dipakai untuk uji coba.
         */
 
-        Route::get('/pengingat-wa', [WaReminderController::class, 'index'])
-            ->name('wa-reminders.index');
-
-        Route::post('/pengingat-wa', [WaReminderController::class, 'store'])
-            ->name('wa-reminders.store');
-
-        Route::put('/pengingat-wa/{reminder}', [WaReminderController::class, 'update'])
-            ->name('wa-reminders.update');
-
-        Route::delete('/pengingat-wa/{reminder}', [WaReminderController::class, 'destroy'])
-            ->name('wa-reminders.destroy');
-
+        Route::prefix('pengingat-wa')->name('wa-reminders.')->group(function () {
+    Route::get('/', [WaReminderController::class, 'index'])->name('index');
+    Route::post('/', [WaReminderController::class, 'store'])->name('store');
+    Route::put('/{reminder}', [WaReminderController::class, 'update'])->name('update');
+    Route::patch('/{reminder}/toggle', [WaReminderController::class, 'toggle'])->name('toggle');
+    Route::post('/{reminder}/send', [WaReminderController::class, 'send'])->name('send');
+    Route::delete('/{reminder}', [WaReminderController::class, 'destroy'])->name('destroy');
+});
         /*
         |--------------------------------------------------------------------------
         | RIWAYAT WHATSAPP
@@ -180,6 +177,8 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     | GURU
     |--------------------------------------------------------------------------
+    | Video rekomendasi diinput lewat form Monitoring (kolom link YouTube),
+    | jadi tidak ada route videos tersendiri.
     */
 
     Route::middleware('role:guru')->group(function () {
@@ -191,9 +190,6 @@ Route::middleware('auth')->group(function () {
             ->name('teacher.students.show');
 
         Route::resource('developments', DevelopmentController::class);
-
-        Route::resource('videos', VideoController::class)
-            ->only(['index', 'create', 'store', 'destroy']);
     });
 
     /*
