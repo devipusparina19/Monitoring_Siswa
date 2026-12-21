@@ -8,290 +8,78 @@
 
 @push('styles')
 <style>
-    /* ===== Statistik ===== */
-    .g-stats {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 14px;
-        margin-bottom: 18px;
-    }
+    /* Token warna mengikuti layouts.app. Tidak ada animasi pada halaman ini. */
 
-    .g-stat {
-        position: relative;
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        padding: 18px;
-        background: #fff;
-        border: 1px solid var(--line, #e3e8ef);
-        border-radius: 18px;
-        overflow: hidden;
-        transition: transform .15s ease, box-shadow .15s ease;
-    }
+    /* ===== Ringkasan ===== */
+    .g-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .g-stat { display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--tone); border-radius: var(--r-md); box-shadow: var(--sh-1); }
+    .g-stat-icon { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 12px; background: var(--tint); color: var(--tone); font-size: 1.2rem; }
+    .g-stat-value { font-size: 1.6rem; font-weight: 700; line-height: 1.1; color: var(--navy); font-variant-numeric: tabular-nums; }
+    .g-stat-label { font-size: .82rem; color: var(--slate); }
 
-    .g-stat:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 10px 24px rgba(23, 51, 92, .08);
-    }
-
-    .g-stat::after {
-        content: "";
-        position: absolute;
-        right: -22px;
-        top: -22px;
-        width: 84px;
-        height: 84px;
-        border-radius: 50%;
-        background: currentColor;
-        opacity: .06;
-    }
-
-    .g-stat--blue   { color: #17335c; }
-    .g-stat--green  { color: #1b7a4b; }
-    .g-stat--amber  { color: #8a6100; }
-    .g-stat--violet { color: #5a3fb0; }
-
-    .g-stat-icon {
-        width: 48px;
-        height: 48px;
-        flex: 0 0 48px;
-        display: grid;
-        place-items: center;
-        border-radius: 14px;
-        background: color-mix(in srgb, currentColor 12%, #fff);
-        color: inherit;
-        font-size: 1.35rem;
-    }
-
-    .g-stat-value {
-        font-size: 1.7rem;
-        font-weight: 800;
-        line-height: 1.1;
-        color: var(--navy, #17335c);
-    }
-
-    .g-stat-label {
-        font-size: .82rem;
-        color: var(--muted, #718096);
-    }
-
-    /* ===== Toolbar ===== */
-    .g-toolbar {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        flex-wrap: wrap;
-        padding: 16px 20px;
-        border-bottom: 1px solid var(--line, #e3e8ef);
-    }
-
-    .g-search {
-        display: flex;
-        flex: 1 1 320px;
-        gap: 8px;
-        min-width: 0;
-    }
-
+    /* ===== Bilah pencarian ===== */
+    .g-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+    .g-search { display: flex; flex: 1 1 320px; gap: 8px; min-width: 0; }
     .g-search .form-control { min-width: 0; }
-
-    .g-total {
-        margin-left: auto;
-        font-size: .88rem;
-        color: var(--muted, #718096);
-    }
+    .g-total { margin-left: auto; font-size: .88rem; color: var(--slate); }
 
     /* ===== Identitas ===== */
-    .g-account {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-width: 0;
-    }
-
-    .g-avatar {
-        width: 46px;
-        height: 46px;
-        flex: 0 0 46px;
-        display: grid;
-        place-items: center;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #17335c, #2f5fa8);
-        color: #fff;
-        font-size: 1.05rem;
-        font-weight: 800;
-    }
-
-    .g-name {
-        color: var(--navy, #17335c);
-        font-weight: 700;
-        line-height: 1.35;
-    }
-
+    .g-account { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .g-avatar { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 50%; background: var(--navy); color: #fff; font-size: 1rem; font-weight: 700; }
+    .g-name { color: var(--navy); font-weight: 600; line-height: 1.35; }
     .g-name:hover { text-decoration: underline !important; }
+    .g-email { color: var(--slate); font-size: .85rem; overflow-wrap: anywhere; }
+    .g-strong { font-weight: 600; color: var(--navy); }
 
-    .g-email {
-        color: var(--muted, #718096);
-        font-size: .85rem;
-        overflow-wrap: anywhere;
-    }
+    /* ===== Status & jumlah ===== */
+    .g-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+    .g-badge--ok   { background: var(--ok-soft);   color: var(--ok); }
+    .g-badge--off  { background: #EEF1F4;          color: var(--slate); }
+    .g-badge--warn { background: var(--warn-soft); color: var(--warn); }
 
-    .g-strong {
-        font-weight: 600;
-        color: var(--navy, #17335c);
-    }
-
-    /* ===== Badge & chip ===== */
-    .g-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: .78rem;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    .g-badge--ok   { background: #e3f6ec; color: #1b7a4b; }
-    .g-badge--off  { background: #eceff3; color: #5b6676; }
-    .g-badge--warn { background: #fff3d6; color: #8a6100; }
-
-    .g-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
-    .g-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 11px;
-        border-radius: 999px;
-        background: var(--soft, #eaf0f8);
-        color: var(--navy, #17335c);
-        font-size: .82rem;
-        font-weight: 600;
-    }
+    .g-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .g-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; background: var(--soft); color: var(--navy); font-size: .82rem; font-weight: 600; }
 
     /* ===== Kelengkapan ===== */
-    .g-progress {
-        min-width: 110px;
-    }
-
-    .g-progress-top {
-        display: flex;
-        justify-content: space-between;
-        font-size: .76rem;
-        font-weight: 700;
-        margin-bottom: 4px;
-        color: var(--navy, #17335c);
-    }
-
-    .g-bar {
-        height: 7px;
-        border-radius: 999px;
-        background: #e8edf4;
-        overflow: hidden;
-    }
-
-    .g-bar > span {
-        display: block;
-        height: 100%;
-        border-radius: 999px;
-    }
-
-    .g-bar--full > span { background: #1b9a5f; }
-    .g-bar--mid  > span { background: #e0a100; }
-    .g-bar--low  > span { background: #d9534f; }
+    .g-progress { min-width: 110px; }
+    .g-progress-top { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: .76rem; font-weight: 600; color: var(--navy); }
+    .g-bar { height: 7px; border-radius: 999px; background: #E8EDF4; overflow: hidden; }
+    .g-bar > span { display: block; height: 100%; border-radius: 999px; }
+    .g-bar--full > span { background: var(--ok); }
+    .g-bar--mid  > span { background: #D39B13; }
+    .g-bar--low  > span { background: var(--bad); }
 
     /* ===== Aksi ===== */
-    .g-actions {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-
+    .g-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .g-actions form { margin: 0; }
 
-    /* ===== Kartu mobile ===== */
-    .g-list {
-        display: grid;
-        gap: 12px;
-        padding: 14px;
-    }
-
-    .g-item {
-        padding: 16px;
-        border: 1px solid var(--line, #e3e8ef);
-        border-radius: 18px;
-        background: #fff;
-    }
-
-    .g-item-top {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 10px;
-    }
-
-    .g-meta {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px 14px;
-        margin: 14px 0;
-    }
-
-    .g-meta dt {
-        font-size: .72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .03em;
-        color: var(--muted, #718096);
-    }
-
-    .g-meta dd {
-        margin: 2px 0 0;
-        color: var(--navy, #17335c);
-        font-weight: 600;
-        overflow-wrap: anywhere;
-    }
-
-    .g-item-actions {
-        display: grid;
-        grid-template-columns: 1.3fr 1fr 1fr;
-        gap: 8px;
-        margin-top: 14px;
-        padding-top: 14px;
-        border-top: 1px solid var(--line, #e3e8ef);
-    }
-
+    /* ===== Kartu untuk HP ===== */
+    .g-list { display: grid; gap: 12px; padding: 14px; }
+    .g-item { padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; }
+    .g-item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .g-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 14px 0; }
+    .g-meta dt { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--slate); }
+    .g-meta dd { margin: 2px 0 0; color: var(--navy); font-weight: 600; overflow-wrap: anywhere; }
+    .g-item-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
     .g-item-actions form { margin: 0; }
-    .g-item-actions .btn,
-    .g-item-actions form .btn { width: 100%; }
+    .g-item-actions .btn, .g-item-actions form .btn { width: 100%; }
 
-    .g-bottom {
-        padding: 16px 20px;
-        border-top: 1px solid var(--line, #e3e8ef);
-    }
-
+    .g-bottom { padding: 16px 20px; border-top: 1px solid var(--line); }
     .g-bottom .pagination { margin: 0; flex-wrap: wrap; }
 
     @media (max-width: 1199.98px) {
         .g-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-
     @media (max-width: 767.98px) {
         .g-stats { gap: 10px; }
         .g-stat { padding: 14px; gap: 10px; }
-        .g-stat-icon { width: 40px; height: 40px; flex-basis: 40px; font-size: 1.1rem; }
+        .g-stat-icon { width: 38px; height: 38px; flex-basis: 38px; font-size: 1.05rem; }
         .g-stat-value { font-size: 1.35rem; }
         .g-stat-label { font-size: .74rem; }
         .g-toolbar { padding: 14px; }
         .g-total { margin-left: 0; width: 100%; }
         .g-bottom { padding: 14px; }
     }
-
     @media (max-width: 380px) {
         .g-item-actions { grid-template-columns: 1fr 1fr; }
         .g-item-actions .btn-lihat { grid-column: 1 / -1; }
@@ -302,12 +90,12 @@
 @section('content')
 
 @php
-    // Hitung kelengkapan data guru: akun, NIP, kontak, penugasan (masing-masing 25%)
+    // Kelengkapan data guru: akun, NIP, kontak, dan penugasan (masing-masing 25%)
     $hitungLengkap = function ($guru) {
         $skor = 0;
-        if ($guru->user)              $skor += 25;
-        if (filled($guru->nip))       $skor += 25;
-        if (filled($guru->nomor_kontak)) $skor += 25;
+        if ($guru->user)                  $skor += 25;
+        if (filled($guru->nip))           $skor += 25;
+        if (filled($guru->nomor_kontak))  $skor += 25;
         if ($guru->assignments_count > 0) $skor += 25;
         return $skor;
     };
@@ -326,17 +114,11 @@
     </div>
 </div>
 
-@if(session('success'))
-    <div class="alert alert-success" role="alert">{{ session('success') }}</div>
-@endif
+{{-- Catatan: pesan sukses/galat ditampilkan oleh layout, tidak perlu diulang di sini. --}}
 
-@if(session('error'))
-    <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
-@endif
-
-{{-- STATISTIK --}}
+{{-- RINGKASAN --}}
 <div class="g-stats">
-    <div class="g-stat g-stat--blue">
+    <div class="g-stat" style="--tone:#17365D; --tint:#E3EBF3">
         <div class="g-stat-icon" aria-hidden="true"><i class="bi bi-people"></i></div>
         <div>
             <div class="g-stat-value">{{ $stats['total'] ?? 0 }}</div>
@@ -344,7 +126,7 @@
         </div>
     </div>
 
-    <div class="g-stat g-stat--green">
+    <div class="g-stat" style="--tone:#1F7A55; --tint:#E5F4EC">
         <div class="g-stat-icon" aria-hidden="true"><i class="bi bi-person-check"></i></div>
         <div>
             <div class="g-stat-value">{{ $stats['aktif'] ?? 0 }}</div>
@@ -352,7 +134,7 @@
         </div>
     </div>
 
-    <div class="g-stat g-stat--amber">
+    <div class="g-stat" style="--tone:#8A5A06; --tint:#FBF0D9">
         <div class="g-stat-icon" aria-hidden="true"><i class="bi bi-exclamation-triangle"></i></div>
         <div>
             <div class="g-stat-value">{{ $stats['belum_lengkap'] ?? 0 }}</div>
@@ -360,7 +142,7 @@
         </div>
     </div>
 
-    <div class="g-stat g-stat--violet">
+    <div class="g-stat" style="--tone:#426789; --tint:#EAF1F7">
         <div class="g-stat-icon" aria-hidden="true"><i class="bi bi-journal-x"></i></div>
         <div>
             <div class="g-stat-value">{{ $stats['tanpa_penugasan'] ?? 0 }}</div>
@@ -389,7 +171,7 @@
             </button>
 
             @if($q !== '')
-                <a href="{{ route('gurus.index') }}" class="btn btn-secondary" aria-label="Reset pencarian">
+                <a href="{{ route('gurus.index') }}" class="btn btn-secondary" aria-label="Atur ulang pencarian">
                     <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </a>
             @endif
@@ -409,21 +191,17 @@
 
             @if($q !== '')
                 <h3>Guru tidak ditemukan</h3>
-                <p>Tidak ada hasil untuk &ldquo;{{ $q }}&rdquo;. Coba kata kunci lain.</p>
-                <a href="{{ route('gurus.index') }}" class="btn btn-secondary">Reset pencarian</a>
+                <p>Tidak ada hasil untuk &ldquo;{{ $q }}&rdquo;. Coba gunakan kata kunci lain.</p>
+                <a href="{{ route('gurus.index') }}" class="btn btn-secondary">Atur ulang pencarian</a>
             @else
                 <h3>Belum ada data guru</h3>
-                <p>Tambahkan akun guru di Data User, lalu lengkapi identitasnya di sini.</p>
-                <a href="{{ route('gurus.create') }}" class="btn btn-primary">
-                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                    Tambah Guru
-                </a>
+                <p>Buat akun guru pada menu Data User, lalu lengkapi identitasnya di halaman ini.</p>
             @endif
         </div>
 
     @else
 
-        {{-- ===== TAMPILAN WEB: TABEL ===== --}}
+        {{-- ===== TAMPILAN DESKTOP: TABEL ===== --}}
         <div class="table-responsive d-none d-md-block">
             <table class="table table-hover align-middle mb-0">
                 <thead>
@@ -459,7 +237,7 @@
                                             {{ $guru->nama }}
                                         </a>
                                         <div class="g-email">
-                                            {{ $guru->user?->email ?? 'Belum terhubung akun' }}
+                                            {{ $guru->user?->email ?? 'Belum terhubung dengan akun' }}
                                         </div>
                                     </div>
                                 </div>
@@ -500,16 +278,16 @@
 
                                     <a href="{{ route('gurus.edit', $guru) }}"
                                        class="btn btn-secondary btn-sm"
-                                       aria-label="Edit data {{ $guru->nama }}">
+                                       aria-label="Ubah data {{ $guru->nama }}">
                                         <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                        Edit
+                                        Ubah
                                     </a>
 
                                     @if($dipakai)
                                         <button type="button"
                                                 class="btn btn-outline-danger btn-sm"
                                                 disabled
-                                                title="Tidak dapat dihapus: masih memiliki penugasan, monitoring, atau video">
+                                                title="Tidak dapat dihapus karena masih memiliki penugasan, monitoring, atau video">
                                             <i class="bi bi-trash3" aria-hidden="true"></i>
                                             Hapus
                                         </button>
@@ -553,7 +331,7 @@
                             </div>
                             <div>
                                 <div class="g-name">{{ $guru->nama }}</div>
-                                <div class="g-email">{{ $guru->user?->email ?? 'Belum terhubung akun' }}</div>
+                                <div class="g-email">{{ $guru->user?->email ?? 'Belum terhubung dengan akun' }}</div>
                             </div>
                         </div>
 
@@ -594,7 +372,7 @@
                         </a>
 
                         <a href="{{ route('gurus.edit', $guru) }}" class="btn btn-secondary btn-sm">
-                            <i class="bi bi-pencil-square" aria-hidden="true"></i> Edit
+                            <i class="bi bi-pencil-square" aria-hidden="true"></i> Ubah
                         </a>
 
                         @if($dipakai)
@@ -637,13 +415,13 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="deleteModalTitle">Hapus data guru ini?</h5>
+                <h5 class="modal-title" id="deleteModalTitle">Hapus data guru?</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
 
             <div class="modal-body">
                 Data guru <strong id="deleteName"></strong> akan dihapus.
-                Akun login tetap tersimpan dan bisa dihubungkan kembali.
+                Akun login tetap tersimpan dan dapat dihubungkan kembali.
             </div>
 
             <div class="modal-footer">
@@ -665,8 +443,8 @@
     const modalEl = document.getElementById('deleteModal');
     if (!modalEl) return;
 
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    const nameEl = document.getElementById('deleteName');
+    const modal      = bootstrap.Modal.getOrCreateInstance(modalEl);
+    const nameEl     = document.getElementById('deleteName');
     const confirmBtn = document.getElementById('deleteConfirm');
     let pending = null;
 
@@ -683,6 +461,9 @@
 
     confirmBtn.addEventListener('click', function () {
         if (!pending) return;
+
+        // Simpan posisi gulir agar halaman tidak kembali ke atas setelah penghapusan
+        try { sessionStorage.setItem('keepScroll:' + location.pathname, String(window.scrollY)); } catch (e) {}
 
         pending.dataset.confirmed = '1';
         confirmBtn.disabled = true;

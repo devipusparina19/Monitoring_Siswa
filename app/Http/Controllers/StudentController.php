@@ -156,18 +156,36 @@ class StudentController extends Controller
     }
 
     /**
-     * Mengarsipkan siswa.
+     * Menghapus siswa secara permanen.
      */
     public function destroy(Student $student)
     {
-        $student->delete();
+        self::hapusPermanen($student);
 
         return redirect()
             ->route('students.index')
-            ->with(
-                'success',
-                'Siswa diarsipkan. Riwayat monitoring dan videonya tetap tersimpan.'
-            );
+            ->with('success', 'Data siswa berhasil dihapus permanen.');
+    }
+
+    /**
+     * Hapus siswa beserta data terkaitnya.
+     * Dipakai juga oleh ClassroomController.
+     */
+    public static function hapusPermanen(Student $student): void
+    {
+        DB::transaction(function () use ($student) {
+            // Putuskan hubungan dengan orang tua (data orang tua tidak dihapus)
+            $student->parents()->detach();
+
+            // Hapus video dan riwayat monitoring milik siswa ini
+            foreach (['videos', 'developments'] as $relasi) {
+                if (method_exists($student, $relasi)) {
+                    $student->{$relasi}()->forceDelete();
+                }
+            }
+
+            $student->forceDelete();
+        });
     }
 
     /**
@@ -224,7 +242,7 @@ class StudentController extends Controller
                 Rule::exists('orang_tuas', 'id'),
             ],
         ], [
-            'nis.unique' => 'NIS sudah dipakai siswa lain (termasuk siswa yang diarsipkan).',
+            'nis.unique' => 'NIS sudah dipakai siswa lain.',
             'parent_ids.*.exists' => 'Data orang tua yang dipilih tidak ditemukan.',
         ]);
     }

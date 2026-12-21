@@ -11,7 +11,7 @@
     <style>
         .c-stats {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 14px;
             margin-bottom: 18px;
         }
@@ -43,7 +43,6 @@
         .c-stat--blue   { color: #17335c; }
         .c-stat--green  { color: #1b7a4b; }
         .c-stat--amber  { color: #8a6100; }
-        .c-stat--violet { color: #5a3fb0; }
 
         .c-stat-icon {
             width: 48px;
@@ -73,12 +72,8 @@
 
         .c-link:hover { text-decoration: underline; }
 
-        @media (max-width: 1199.98px) {
-            .c-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
-
-        @media (max-width: 575.98px) {
-            .c-stats { gap: 10px; }
+        @media (max-width: 767.98px) {
+            .c-stats { grid-template-columns: 1fr; gap: 10px; }
             .c-stat { padding: 14px; gap: 10px; }
             .c-stat-icon { width: 40px; height: 40px; flex-basis: 40px; font-size: 1.1rem; }
             .c-stat-value { font-size: 1.35rem; }
@@ -91,7 +86,7 @@
 
 <div class="page-head">
 
-    <p>Kelola daftar kelas. Klik kelas untuk melihat siswa dan orang tuanya. Wali kelas ditetapkan di menu Penugasan Guru.</p>
+    <p>Kelola daftar kelas. Klik kelas untuk melihat siswanya. Wali kelas ditetapkan di menu Penugasan Guru.</p>
 
     <div class="page-actions">
         <a href="{{ route('classrooms.create') }}" class="btn btn-primary">
@@ -101,14 +96,6 @@
     </div>
 
 </div>
-
-@if(session('success'))
-    <div class="alert alert-success" role="alert">{{ session('success') }}</div>
-@endif
-
-@if(session('error'))
-    <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
-@endif
 
 {{-- STATISTIK --}}
 <div class="c-stats">
@@ -133,14 +120,6 @@
         <div>
             <div class="c-stat-value">{{ $stats['tanpa_wali'] }}</div>
             <div class="c-stat-label">Belum ada wali kelas</div>
-        </div>
-    </div>
-
-    <div class="c-stat c-stat--violet">
-        <div class="c-stat-icon" aria-hidden="true"><i class="bi bi-people"></i></div>
-        <div>
-            <div class="c-stat-value">{{ $stats['tanpa_ortu'] }}</div>
-            <div class="c-stat-label">Siswa belum ada orang tua</div>
         </div>
     </div>
 </div>
@@ -173,7 +152,6 @@
                     <tr>
                         <th scope="col">Kelas</th>
                         <th scope="col">Jumlah Siswa</th>
-                        <th scope="col">Orang Tua</th>
                         <th scope="col">Wali Kelas</th>
                         <th scope="col">Aksi</th>
                     </tr>
@@ -199,16 +177,6 @@
 
                             <td data-label="Jumlah Siswa">
                                 <span class="badge text-bg-primary">{{ $classroom->students_count }} siswa</span>
-                            </td>
-
-                            <td data-label="Orang Tua">
-                                @if($classroom->students_count === 0)
-                                    <span class="cell-muted">-</span>
-                                @elseif($classroom->tanpa_ortu_count > 0)
-                                    <span class="chip is-gold">{{ $classroom->tanpa_ortu_count }} siswa belum terhubung</span>
-                                @else
-                                    <span class="chip">Semua terhubung</span>
-                                @endif
                             </td>
 
                             <td data-label="Wali Kelas">

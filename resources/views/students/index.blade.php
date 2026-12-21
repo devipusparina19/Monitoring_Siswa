@@ -135,14 +135,6 @@
 
 </div>
 
-@if(session('success'))
-    <div class="alert alert-success" role="alert">{{ session('success') }}</div>
-@endif
-
-@if(session('error'))
-    <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
-@endif
-
 {{-- STATISTIK --}}
 <div class="s-stats">
     <div class="s-stat s-stat--blue">
@@ -318,9 +310,9 @@
                                     <form action="{{ route('students.destroy', $student) }}" method="POST" data-confirm-delete data-name="{{ $student->name }}">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Arsipkan {{ $student->name }}">
-                                            <i class="bi bi-archive" aria-hidden="true"></i>
-                                            Arsipkan
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Hapus {{ $student->name }}">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                            Hapus
                                         </button>
                                     </form>
 
@@ -342,10 +334,10 @@
 
 @include('partials.confirm-delete', [
     'noun' => 'siswa',
-    'title' => 'Arsipkan siswa ini?',
-    'verb' => 'diarsipkan',
-    'confirmLabel' => 'Ya, arsipkan',
-    'note' => 'Riwayat monitoring dan video siswa tetap tersimpan.',
+    'title' => 'Hapus siswa ini?',
+    'verb' => 'dihapus permanen',
+    'confirmLabel' => 'Ya, hapus',
+    'note' => 'Riwayat monitoring dan video siswa ikut terhapus dan tidak bisa dikembalikan.',
 ])
 
 @endsection

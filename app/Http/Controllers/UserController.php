@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -138,6 +139,14 @@ class UserController extends Controller
 
     /**
      * Hapus user.
+     *
+     * Aturan:
+     * - Tidak boleh menghapus diri sendiri / admin terakhir.
+     * - Jika akun terhubung ke data guru / orang tua yang MASIH DIPAKAI
+     *   (penugasan, monitoring, video, atau siswa), penghapusan ditolak
+     *   supaya data riwayat tidak hilang.
+     * - Jika profil guru / orang tua itu masih kosong (tidak dipakai),
+     *   profil ikut terhapus otomatis bersama akun (dalam satu transaksi).
      */
     public function destroy(User $user)
     {
@@ -149,16 +158,33 @@ class UserController extends Controller
             return back()->with('error', 'Admin terakhir tidak boleh dihapus.');
         }
 
-        if ($user->guru()->exists()) {
-            return back()->with('error', 'Akun tidak dapat dihapus karena sudah terhubung ke data guru. Hapus data guru terlebih dahulu di menu Data Guru.');
+        $user->load(['guru', 'orangTua']);
+
+        $guru     = $user->guru;
+        $orangTua = $user->orangTua;
+
+        // Cek apakah profil guru masih dipakai
+        if ($guru) {
+            $guru->loadCount(['assignments', 'developments', 'videos']);
+
+            if (($guru->assignments_count + $guru->developments_count + $guru->videos_count) > 0) {
+                return back()->with('error', 'Akun tidak dapat dihapus karena data gurunya masih memiliki penugasan, monitoring, atau video. Selesaikan/hapus data tersebut terlebih dahulu di menu Data Guru.');
+            }
         }
 
-        if ($user->orangTua()->exists()) {
-            return back()->with('error', 'Akun tidak dapat dihapus karena sudah terhubung ke data orang tua. Hapus data orang tua terlebih dahulu di menu Data Orang Tua.');
+        // Cek apakah profil orang tua masih dipakai
+        if ($orangTua && $orangTua->children()->exists()) {
+            return back()->with('error', 'Akun tidak dapat dihapus karena data orang tuanya masih terhubung dengan siswa. Lepaskan hubungan siswa terlebih dahulu di menu Data Orang Tua.');
         }
 
         try {
-            $user->delete();
+            DB::transaction(function () use ($user, $guru, $orangTua) {
+                // Profil yang tidak dipakai ikut dibersihkan otomatis
+                $guru?->delete();
+                $orangTua?->delete();
+
+                $user->delete();
+            });
         } catch (QueryException $e) {
             return back()->with('error', 'User tidak dapat dihapus karena masih terhubung dengan data lain.');
         }

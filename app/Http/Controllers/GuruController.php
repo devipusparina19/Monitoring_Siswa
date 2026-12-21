@@ -6,6 +6,7 @@ use App\Models\Guru;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -41,19 +42,31 @@ class GuruController extends Controller
         return view('gurus.index', compact('gurus', 'stats', 'q'));
     }
 
-    public function create(): View
+    /**
+     * Form tambah guru.
+     * Jika datang dari Data User (?user_id=...), akun langsung terpilih.
+     */
+    public function create(Request $request): View
     {
-        return view('gurus.form', [
-            'guru'  => new Guru(),
-            'users' => $this->akunTersedia(),
-        ]);
+        $guru  = new Guru();
+        $users = $this->akunTersedia();
+
+        $dipilih = (int) $request->query('user_id');
+
+        if ($dipilih && $users->contains('id', $dipilih)) {
+            $guru->user_id = $dipilih;
+        }
+
+        return view('gurus.form', compact('guru', 'users'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
 
-        Guru::create($data);
+        $guru = Guru::create($data);
+
+        $this->sinkronNamaAkun($guru);
 
         return redirect()
             ->route('gurus.index')
@@ -94,11 +107,17 @@ class GuruController extends Controller
 
         $guru->update($data);
 
+        $this->sinkronNamaAkun($guru);
+
         return redirect()
             ->route('gurus.show', $guru)
             ->with('success', 'Data guru berhasil diperbarui.');
     }
 
+    /**
+     * Hapus data guru (ditolak bila masih dipakai).
+     * Akun login TIDAK ikut terhapus, sehingga bisa dihubungkan kembali.
+     */
     public function destroy(Guru $guru): RedirectResponse
     {
         $guru->loadCount(['assignments', 'developments', 'videos']);
@@ -115,7 +134,7 @@ class GuruController extends Controller
 
         return redirect()
             ->route('gurus.index')
-            ->with('success', 'Data guru berhasil dihapus.');
+            ->with('success', 'Data guru berhasil dihapus. Akun login tetap tersimpan dan bisa dihubungkan kembali.');
     }
 
     /**
@@ -135,6 +154,17 @@ class GuruController extends Controller
             })
             ->orderBy('email')
             ->get();
+    }
+
+    /**
+     * Samakan users.name dengan nama guru (bila kolomnya ada),
+     * supaya konsisten dengan Data Orang Tua.
+     */
+    private function sinkronNamaAkun(Guru $guru): void
+    {
+        if ($guru->user_id && Schema::hasColumn('users', 'name')) {
+            User::whereKey($guru->user_id)->update(['name' => $guru->nama]);
+        }
     }
 
     private function validated(Request $request, ?Guru $guru = null): array

@@ -128,6 +128,7 @@ class OrangTuaController extends Controller
 
     /**
      * Hapus orang tua (ditolak bila masih terhubung dengan siswa).
+     * Akun login TIDAK ikut terhapus, sehingga bisa dihubungkan kembali.
      */
     public function destroy(OrangTua $orangTua)
     {

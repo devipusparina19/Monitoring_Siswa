@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Classroom;
 use App\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ClassroomController extends Controller
@@ -119,10 +120,11 @@ class ClassroomController extends Controller
 
     public function destroy(Classroom $classroom)
     {
-        if (Student::withTrashed()->where('classroom_id', $classroom->id)->exists()) {
+        // Hanya siswa aktif yang menghalangi penghapusan kelas
+        if ($classroom->students()->exists()) {
             return back()->with(
                 'error',
-                'Kelas masih memiliki siswa (termasuk siswa arsip). Pindahkan siswa terlebih dahulu.'
+                'Kelas masih memiliki siswa. Hapus atau pindahkan siswanya terlebih dahulu.'
             );
         }
 
@@ -133,7 +135,15 @@ class ClassroomController extends Controller
             );
         }
 
-        $classroom->delete();
+        DB::transaction(function () use ($classroom) {
+            // Bersihkan sisa siswa arsip lama di kelas ini
+            Student::onlyTrashed()
+                ->where('classroom_id', $classroom->id)
+                ->get()
+                ->each(fn (Student $student) => StudentController::hapusPermanen($student));
+
+            $classroom->delete();
+        });
 
         return redirect()
             ->route('classrooms.index')

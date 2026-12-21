@@ -10,6 +10,48 @@
     @include('partials.ui-extras')
 
     <style>
+        /* ---------- Identitas anak: latar gelap, tulisan terang ---------- */
+        .student-hero { background: linear-gradient(135deg, #17335c, #24508a); }
+        .student-hero .hero-name { color: #fff !important; }
+        .student-hero .chip {
+            background: rgba(255, 255, 255, .16);
+            border: 1px solid rgba(255, 255, 255, .28);
+            color: #fff !important;
+        }
+        .student-hero .hero-avatar { background: #fff; color: #17335c; }
+
+        /* ---------- Diagram aktivitas per Jumat ---------- */
+        .week-list { list-style: none; margin: 0; padding: 0; }
+
+        .week-row {
+            display: grid;
+            grid-template-columns: 76px minmax(0, 1fr) 28px;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 0;
+        }
+
+        .week-row + .week-row { border-top: 1px solid #eef1f6; }
+
+        .week-date { font-size: .8rem; font-weight: 600; color: #4a5568; white-space: nowrap; }
+
+        .week-track {
+            height: 10px;
+            border-radius: 999px;
+            background: #eef1f6;
+            overflow: hidden;
+        }
+
+        .week-fill {
+            display: block;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(to right, #17335c, #3b82c4);
+        }
+
+        .week-count { font-size: .86rem; font-weight: 800; text-align: right; color: #17335c; }
+        .week-count.is-zero { color: #a0aec0; }
+
         /* ---------- Video di dalam kartu catatan ---------- */
         .vid-player {
             position: relative;
@@ -233,19 +275,23 @@
         <div class="card mb-4">
             <div class="card-body">
                 <h3 class="panel-title">Aktivitas 8 Minggu Terakhir</h3>
-                <p class="cell-muted small mb-3">Monitoring dilakukan seminggu sekali (tiap Jumat). Tanggal di bawah batang adalah hari Jumat pada minggu tersebut.</p>
+                <p class="cell-muted small mb-3">Monitoring dilakukan seminggu sekali, setiap hari Jumat. Angka di kanan adalah jumlah catatan.</p>
 
-                <div class="mini-bars" role="img" aria-label="Jumlah catatan perkembangan per minggu">
+                <ul class="week-list">
                     @foreach($activity as $row)
-                        <div class="mini-bar" title="Minggu Jumat, {{ $row['label'] }}: {{ $row['count'] }} catatan">
-                            <b>{{ $row['count'] }}</b>
-                            <div class="bar-track">
-                                <div class="bar-fill {{ $row['count'] === 0 ? 'is-zero' : '' }}" style="height: {{ $row['count'] === 0 ? 4 : $row['percent'] }}%"></div>
-                            </div>
-                            <small>{{ $row['label'] }}</small>
-                        </div>
+                        <li class="week-row">
+                            <span class="week-date">{{ $row['label'] }}</span>
+
+                            <span class="week-track" aria-hidden="true">
+                                <span class="week-fill" style="width: {{ $row['count'] === 0 ? 0 : $row['percent'] }}%"></span>
+                            </span>
+
+                            <span class="week-count {{ $row['count'] === 0 ? 'is-zero' : '' }}">
+                                {{ $row['count'] }}<span class="visually-hidden"> catatan</span>
+                            </span>
+                        </li>
                     @endforeach
-                </div>
+                </ul>
             </div>
         </div>
 
