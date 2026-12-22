@@ -75,7 +75,7 @@ class GuruController extends Controller
 
     public function show(Guru $guru): View
     {
-        $guru->load(['user', 'assignments.classroom'])
+        $guru->load(['user', 'assignments.classroom', 'assignments.subjects', 'assignments.subject'])
              ->loadCount(['assignments', 'developments', 'videos']);
 
         $latestDevelopments = $guru->developments()
@@ -120,11 +120,7 @@ class GuruController extends Controller
      */
     public function destroy(Guru $guru): RedirectResponse
     {
-        $guru->loadCount(['assignments', 'developments', 'videos']);
-
-        $dipakai = ($guru->assignments_count + $guru->developments_count + $guru->videos_count) > 0;
-
-        if ($dipakai) {
+        if ($guru->isDipakai()) {
             return redirect()
                 ->route('gurus.index')
                 ->with('error', 'Guru tidak dapat dihapus karena masih memiliki penugasan, monitoring, atau video.');

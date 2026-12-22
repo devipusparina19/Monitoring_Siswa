@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Gate;
 
 class DevelopmentController extends Controller
 {
+    /** Zona waktu sekolah (WITA). */
+    private const ZONA_WAKTU = 'Asia/Makassar';
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -209,7 +212,7 @@ class DevelopmentController extends Controller
         $data = $request->validate([
             'student_id'      => ['required', 'integer', 'exists:students,id,deleted_at,NULL'],
             'subject_id'      => ['required', 'integer', 'exists:subjects,id'],
-            'monitoring_date' => ['required', 'date', 'before_or_equal:today'],
+            'monitoring_date' => $this->dateRules(),
             'ability'         => ['required', 'string', 'max:2000'],
             'development'     => ['required', 'string', 'max:2000'],
             'note'            => ['nullable', 'string', 'max:2000'],
@@ -304,7 +307,7 @@ class DevelopmentController extends Controller
 
         $data = $request->validate([
             'subject_id'      => ['required', 'integer', 'exists:subjects,id'],
-            'monitoring_date' => ['required', 'date', 'before_or_equal:today'],
+            'monitoring_date' => $this->dateRules(),
             'ability'         => ['required', 'string', 'max:2000'],
             'development'     => ['required', 'string', 'max:2000'],
             'note'            => ['nullable', 'string', 'max:2000'],
@@ -384,6 +387,18 @@ class DevelopmentController extends Controller
         return redirect()
             ->route('developments.index')
             ->with('success', 'Data perkembangan dan video rekomendasinya berhasil dihapus.');
+    }
+
+    /**
+     * Tanggal monitoring tidak boleh melewati hari ini menurut WITA.
+     */
+    private function dateRules(): array
+    {
+        return [
+            'required',
+            'date',
+            'before_or_equal:' . now(self::ZONA_WAKTU)->toDateString(),
+        ];
     }
 
     /**
@@ -522,44 +537,53 @@ class DevelopmentController extends Controller
     }
 
     /**
-     * Pesan WhatsApp untuk orang tua.
-     * Berisi pemberitahuan penilaian minggu ini beserta tanggal pengiriman.
+     * Pesan WhatsApp untuk orang tua: kalimat pendek, mudah dipahami,
+     * disertai langkah membuka website. Jam memakai WITA.
      * Isi penilaian lengkap hanya dapat dilihat melalui website.
      *
      * @param bool $isUpdate true bila pesan dikirim karena catatan diedit
      */
     private function buildMessage(Student $student, Development $development, Guru $guru, bool $isUpdate = false): string
     {
-        $dikirim = now()->locale('id');
-
+        $dikirim  = now(self::ZONA_WAKTU)->locale('id');
         $tglKirim = $dikirim->translatedFormat('l, d F Y');
-        $jamKirim = $dikirim->format('H:i') . ' ' . $dikirim->format('T');
+        $jamKirim = $dikirim->format('H.i') . ' WITA';
+
+        // Tanggal penilaian hanya berupa tanggal, jadi tidak perlu dikonversi zona waktu.
         $tglNilai = $development->monitoring_date->copy()->locale('id')->translatedFormat('l, d F Y');
         $namaGuru = $guru->nama ?: ($development->teacher?->nama ?? 'Guru');
+        $adaVideo = filled($development->video_url);
 
-        $pesan = "Assalamu'alaikum Wr. Wb.\n\n";
-        $pesan .= "Yth. Bapak/Ibu Orang Tua/Wali dari *{$student->name}*,\n\n";
+        $pesan = "Assalamu'alaikum Wr. Wb. 🙏\n\n";
+        $pesan .= "Bapak/Ibu orang tua/wali dari ananda *{$student->name}*,\n\n";
 
-        if ($isUpdate) {
-            $pesan .= "Kami informasikan bahwa penilaian perkembangan belajar ananda untuk *minggu ini* telah *diperbarui* oleh guru.\n\n";
-        } else {
-            $pesan .= "Kami informasikan bahwa ananda telah *dinilai perkembangan belajarnya* untuk *minggu ini*.\n\n";
-        }
+        $pesan .= $isUpdate
+            ? "Catatan belajar ananda baru saja *diperbaiki* oleh guru. Yuk, dilihat lagi. ✏️\n\n"
+            : "Ada *kabar belajar terbaru* tentang ananda dari sekolah. 📖\n\n";
 
-        $pesan .= "📚 Mata pelajaran: {$development->subject}\n";
+        $pesan .= "📚 Pelajaran: *{$development->subject}*\n";
         $pesan .= "👩‍🏫 Guru: {$namaGuru}\n";
-        $pesan .= "🗓️ Tanggal penilaian: {$tglNilai}\n";
-        $pesan .= "📨 Pesan dikirim: {$tglKirim}, pukul {$jamKirim}\n";
+        $pesan .= "🗓️ Dinilai: {$tglNilai}\n";
 
-        if ($development->video_url) {
-            $pesan .= "\n🎬 Guru juga menyertakan *video rekomendasi belajar* untuk ananda. Mohon ditonton bersama di rumah.\n";
+        if ($adaVideo) {
+            $pesan .= "🎬 Ada video belajar dari guru\n";
         }
 
-        $pesan .= "\nSilakan buka website berikut untuk melihat perkembangan lengkap ananda:\n";
-        $pesan .= url('/') . "\n\n";
-        $pesan .= "Terima kasih atas perhatian dan kerja sama Bapak/Ibu.\n\n";
+        $pesan .= "\n*Cara melihatnya:*\n";
+        $pesan .= "1️⃣ Tekan alamat website di bawah ini\n";
+        $pesan .= "2️⃣ Isi email dan kata sandi (password), lalu masuk\n";
+        $pesan .= "3️⃣ Cari nama ananda, lalu baca catatannya\n";
+
+        if ($adaVideo) {
+            $pesan .= "4️⃣ Tekan videonya dan tonton bersama ananda\n";
+        }
+
+        $pesan .= "\n👉 " . route('login') . "\n\n";
+        $pesan .= "Kalau bingung atau lupa kata sandi, tidak apa-apa. Silakan tanya wali kelas. 😊\n\n";
+        $pesan .= "Terima kasih sudah menemani ananda belajar. Semangat! 💪\n\n";
         $pesan .= "Wassalamu'alaikum Wr. Wb.\n";
-        $pesan .= "UPTD SDN Kandangan Baru";
+        $pesan .= "*UPTD SDN Kandangan Baru*\n";
+        $pesan .= "_Dikirim {$tglKirim}, pukul {$jamKirim}_";
 
         return $pesan;
     }

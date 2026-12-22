@@ -112,6 +112,11 @@
         .side-video-title { font-weight: 600; line-height: 1.3; }
         .side-video-title a { color: inherit; text-decoration: none; }
         .side-video-title a:hover { text-decoration: underline; }
+
+        /* Nama siswa di header berwarna putih */
+        .student-hero .hero-name {
+            color: #fff !important;
+        }
     </style>
 @endpush
 
@@ -185,14 +190,10 @@
     </div>
 
     <div class="hero-actions">
+        {{-- Video rekomendasi diinput lewat form Monitoring (link YouTube) --}}
         <a href="{{ route('developments.create', ['student' => $student->id]) }}" class="btn btn-light">
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
             Input Monitoring
-        </a>
-
-        <a href="{{ route('videos.create', ['student' => $student->id]) }}" class="btn btn-outline-light">
-            <i class="bi bi-play-circle" aria-hidden="true"></i>
-            Rekomendasi Video
         </a>
     </div>
 
@@ -229,6 +230,9 @@
                         // Video dari form Monitoring (tabel videos), cadangan: kolom video_url
                         $youtubeId = $item->video?->youtube_id
                             ?? \App\Models\Video::extractYoutubeId($item->video_url);
+
+                        $pesanHapus = "Hapus catatan monitoring {$item->subject} milik {$student->name}?\n\n"
+                            . 'Video rekomendasinya juga akan hilang, termasuk dari halaman orang tua.';
                     @endphp
 
                     <li class="tl-item">
@@ -298,7 +302,7 @@
 
                                     @can('delete', $item)
                                         <form method="POST" action="{{ route('developments.destroy', $item) }}"
-                                              onsubmit="return confirm('Hapus catatan monitoring {{ $item->subject }} milik {{ $student->name }}?\n\nVideo rekomendasinya juga akan hilang, termasuk dari halaman orang tua.');">
+                                              onsubmit="return confirm({{ \Illuminate\Support\Js::from($pesanHapus) }});">
                                             @csrf
                                             @method('DELETE')
                                             <input type="hidden" name="from" value="student">
@@ -376,7 +380,7 @@
                                     Telepon
                                 </a>
 
-                                @if($nomorWa !== '')
+                                @if($nomorWa)
                                     <a href="https://wa.me/{{ $nomorWa }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm">
                                         <i class="bi bi-whatsapp" aria-hidden="true"></i>
                                         WhatsApp
@@ -470,18 +474,7 @@
                             </small>
                             <small class="d-block text-muted">{{ $video->created_at?->format('d-m-Y') }}</small>
 
-                            @if(! $video->development_id && $video->teacher_id === $guruId)
-                                {{-- Video dari "Rekomendasi Video" (tanpa catatan monitoring) --}}
-                                <form method="POST" action="{{ route('videos.destroy', $video) }}" class="mt-1"
-                                      onsubmit="return confirm('Hapus video ini? Video juga hilang dari halaman orang tua.');">
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">
-                                        <i class="bi bi-trash" aria-hidden="true"></i> Hapus
-                                    </button>
-                                </form>
-                            @elseif($video->development_id)
+                            @if($video->development_id)
                                 <small class="d-block text-muted fst-italic">Dihapus lewat catatan monitoringnya.</small>
                             @endif
                         </div>
