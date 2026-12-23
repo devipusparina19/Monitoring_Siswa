@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Classroom;
 use App\Models\Student;
+use App\Support\NamaKelas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class ClassroomController extends Controller
 {
@@ -80,13 +80,7 @@ class ClassroomController extends Controller
 
     public function store(Request $request)
     {
-        $request->merge(['name' => trim((string) $request->input('name'))]);
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:50', 'unique:classrooms,name'],
-        ]);
-
-        Classroom::create($data);
+        Classroom::create($this->validasiNama($request));
 
         return redirect()
             ->route('classrooms.index')
@@ -100,18 +94,7 @@ class ClassroomController extends Controller
 
     public function update(Request $request, Classroom $classroom)
     {
-        $request->merge(['name' => trim((string) $request->input('name'))]);
-
-        $data = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:50',
-                Rule::unique('classrooms', 'name')->ignore($classroom->id),
-            ],
-        ]);
-
-        $classroom->update($data);
+        $classroom->update($this->validasiNama($request, $classroom));
 
         return redirect()
             ->route('classrooms.show', $classroom)
@@ -148,5 +131,40 @@ class ClassroomController extends Controller
         return redirect()
             ->route('classrooms.index')
             ->with('success', 'Kelas berhasil dihapus.');
+    }
+
+    /** Validasi nama kelas, tolak kembar (2A = IIA), lalu simpan dalam bentuk angka. */
+    private function validasiNama(Request $request, ?Classroom $classroom = null): array
+    {
+        $request->merge(['name' => trim((string) $request->input('name'))]);
+
+        $data = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:50',
+                function (string $attribute, mixed $value, \Closure $fail) use ($classroom) {
+                    $baru = NamaKelas::normal((string) $value);
+
+                    if ($baru === null) {
+                        $fail('Nama kelas harus tingkat 1 sampai 6, boleh diikuti huruf A sampai H. Contoh: 1A, 2B, VI C.');
+
+                        return;
+                    }
+
+                    $kembar = Classroom::when($classroom, fn ($q) => $q->whereKeyNot($classroom->id))
+                        ->pluck('name')
+                        ->first(fn ($nama) => NamaKelas::normal($nama) === $baru);
+
+                    if ($kembar !== null) {
+                        $fail("Kelas {$baru} sudah terdaftar dengan nama \"{$kembar}\".");
+                    }
+                },
+            ],
+        ], [
+            'name.required' => 'Nama kelas wajib diisi.',
+        ]);
+
+        return ['name' => NamaKelas::normal($data['name'])];
     }
 }

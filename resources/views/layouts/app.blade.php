@@ -262,6 +262,9 @@
             font-size: 13.5px; font-weight: 600; white-space: nowrap;
         }
 
+        /* Tombol kenaikan kelas (khusus wali kelas) */
+        .btn-naik-kelas { white-space: nowrap; }
+
         /* Avatar topbar hanya di HP/tablet (di desktop identitas ada di sidebar). */
         .header-avatar {
             display: none; width: 40px; height: 40px; place-items: center;
@@ -290,7 +293,6 @@
         /* =========================================================
            4. KOMPONEN UMUM
         ========================================================= */
-
         .page-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 22px; }
         .page-head h1, .page-head h2 { margin: 0; }
         .page-head p { margin: 4px 0 0; color: var(--slate); }
@@ -501,6 +503,8 @@
             .top-header { padding: 0 14px; }
             .header-title h1 { font-size: 18px; }
             .header-title p { display: none; }
+            .btn-naik-kelas { width: 44px; min-height: 44px; padding: 0; }
+            .btn-naik-kelas span { display: none; }
             .content-area { padding: 18px 14px 26px; }
             .card-body { padding: 18px; }
             .page-head { margin-bottom: 16px; }
@@ -559,6 +563,11 @@
      */
     $showWelcome = request()->routeIs('dashboard') && ! $__env->hasSection('no_welcome');
 
+    // Apakah user ini wali kelas? Menentukan menu dan tombol Kenaikan Kelas.
+    $isWali = $role === 'guru'
+        && Route::has('kenaikan.index')
+        && \App\Http\Controllers\KenaikanKelasController::kelasWali($authUser)->isNotEmpty();
+
     /*
      * Struktur menu. Setiap item: [nama route, pola aktif, ikon, label].
      * Item otomatis disembunyikan bila route-nya belum terdaftar.
@@ -594,6 +603,12 @@
         $groups[] = ['label' => 'Pembelajaran', 'items' => [
             ['teacher.students.index', 'teacher.students.*', 'bi-people-fill', 'Siswa Saya'],
             ['developments.index', 'developments.*', 'bi-clipboard2-check-fill', 'Monitoring Siswa'],
+        ]];
+    }
+
+    if ($isWali) {
+        $groups[] = ['label' => 'Akhir Tahun', 'items' => [
+            ['kenaikan.index', 'kenaikan.*', 'bi-arrow-up-circle-fill', 'Kenaikan Kelas'],
         ]];
     }
 
@@ -657,25 +672,19 @@
     <aside class="sidebar" id="sidebar">
 
         <div class="sidebar-brand">
-
             <div class="sidebar-logo">
                 <img src="{{ asset('images/logosekolah.jpg') }}" alt="Logo UPTD SDN Kandangan Baru">
             </div>
-
             <div class="sidebar-brand-text">
                 <strong>UPTD SDN Kandangan Baru</strong>
                 <span>Monitoring Perkembangan Siswa</span>
             </div>
-
         </div>
 
         <nav class="sidebar-menu" id="sidebarMenu" aria-label="Menu utama">
-
             @foreach($menu as $group)
                 @if(count($group['items']))
-
                     <div class="menu-group">
-
                         <div class="menu-title">{{ $group['label'] }}</div>
 
                         @foreach($group['items'] as $item)
@@ -688,17 +697,13 @@
                                 <span>{{ $item['label'] }}</span>
                             </a>
                         @endforeach
-
                     </div>
-
                 @endif
             @endforeach
-
         </nav>
 
         {{-- Pengguna: avatar dan nama menuju halaman profil --}}
         <div class="sidebar-user">
-
             <div class="sidebar-user-box">
 
                 <a
@@ -708,7 +713,6 @@
                     title="Kelola profil dan kata sandi"
                     @if(request()->routeIs('profile.*')) aria-current="page" @endif
                 >
-
                     <div class="sidebar-avatar" aria-hidden="true">{{ $initial }}</div>
 
                     <div class="sidebar-user-text">
@@ -718,7 +722,6 @@
                     </div>
 
                     <i class="bi bi-chevron-right chev" aria-hidden="true"></i>
-
                 </a>
 
                 <form action="{{ route('logout') }}" method="POST">
@@ -731,7 +734,6 @@
                 </form>
 
             </div>
-
         </div>
 
     </aside>
@@ -786,6 +788,15 @@
 
             <div class="header-right">
 
+                {{-- TOMBOL KENAIKAN KELAS: hanya wali kelas --}}
+                @if($isWali && ! request()->routeIs('kenaikan.*'))
+                    <a href="{{ route('kenaikan.index') }}" class="btn btn-primary btn-naik-kelas"
+                       aria-label="Naikkan kelas siswa" title="Naikkan kelas siswa">
+                        <i class="bi bi-arrow-up-circle-fill" aria-hidden="true"></i>
+                        <span>Naikkan Kelas</span>
+                    </a>
+                @endif
+
                 <span class="header-date">
                     <i class="bi bi-calendar3" aria-hidden="true"></i>
                     <span id="headerDate">{{ date('d-m-Y') }}</span>
@@ -813,7 +824,6 @@
                     </div>
                 @endif
 
-
                 {{-- GALAT --}}
                 @if(session('error'))
                     <div class="alert alert-danger alert-dismissible fade show d-flex align-items-start gap-2" role="alert">
@@ -822,7 +832,6 @@
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
                     </div>
                 @endif
-
 
                 {{-- VALIDASI --}}
                 @if($errors->any())
@@ -839,7 +848,6 @@
                     </div>
                 @endif
 
-
                 {{-- BANNER SAMBUTAN (hanya dashboard tanpa banner sendiri).
                      Tidak berisi tombol karena menu sudah tersedia di sidebar. --}}
                 @if($showWelcome)
@@ -849,7 +857,6 @@
                         <p class="welcome-sub">{{ $welcomeText }}</p>
                     </section>
                 @endif
-
 
                 @yield('content')
 

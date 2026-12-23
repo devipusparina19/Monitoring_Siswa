@@ -193,20 +193,29 @@ class TeacherStudentController extends Controller
             ->values();
 
         /*
-         * Wali kelas dapat melihat seluruh catatan siswa.
-         * Guru mata pelajaran hanya melihat catatannya sendiri.
+         * Guru selalu melihat catatannya sendiri.
+         * Wali kelas juga melihat catatan guru lain yang dibuat di kelas
+         * siswa SEKARANG. Riwayat kelas sebelumnya tidak ikut terbawa.
          */
+        $kelasId = $student->classroom_id;
+
         $devBase = Development::where('student_id', $student->id)
-            ->when(
-                ! $isHomeroom,
-                fn ($query) => $query->where('teacher_id', $guru->id)
-            );
+            ->where(function ($q) use ($guru, $isHomeroom, $kelasId) {
+                $q->where('teacher_id', $guru->id);
+
+                if ($isHomeroom) {
+                    $q->orWhere('classroom_id', $kelasId);
+                }
+            });
 
         $videoBase = Video::where('student_id', $student->id)
-            ->when(
-                ! $isHomeroom,
-                fn ($query) => $query->where('teacher_id', $guru->id)
-            );
+            ->where(function ($q) use ($guru, $isHomeroom, $kelasId) {
+                $q->where('teacher_id', $guru->id);
+
+                if ($isHomeroom) {
+                    $q->orWhereHas('development', fn ($d) => $d->where('classroom_id', $kelasId));
+                }
+            });
 
         $developmentCount = (clone $devBase)->count();
         $videoCount       = (clone $videoBase)->count();

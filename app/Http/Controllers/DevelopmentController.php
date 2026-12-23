@@ -8,8 +8,10 @@ use App\Models\Guru;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\TeacherAssignment;
+use App\Models\User;
 use App\Models\Video;
 use App\Services\ParentNotifier;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -42,12 +44,18 @@ class DevelopmentController extends Controller
         $waliIds  = $kelasInfo->filter(fn ($info) => $info['wali'])->keys()->all();
         $mapelIds = $kelasInfo->reject(fn ($info) => $info['wali'])->keys()->all();
 
-        $scope = $request->query('scope') ?: 'all';
+        // Mode: "sedang diajar" (bawaan) atau "riwayat" (arsip)
+        $arsip = $request->boolean('arsip');
+        $tahun = $arsip ? (int) $request->query('tahun') : 0;
+        $pilihFolder = $arsip && ! ($tahun && $request->filled('classroom_id'));
+        $scope = $arsip ? 'all' : ($request->query('scope') ?: 'all');
 
-        // Jumlah catatan per tab
-        $dasar = Development::query()->visibleTo($user)->whereHas('student');
+        // Jumlah catatan per tab (dihitung dari kelas saat catatan dibuat)
+        $jumlahAktif = $this->pisahArsip($this->catatanTerlihat($user)->whereHas('student'), false)->count();
+        $jumlahArsip = $this->pisahArsip($this->catatanTerlihat($user)->whereHas('student'), true)->count();
+        $dasar = $this->pisahArsip($this->catatanTerlihat($user)->whereHas('student'), false);
         $diKelas = fn (array $ids) => (clone $dasar)
-            ->whereHas('student', fn ($s) => $s->whereIn('classroom_id', $ids))
+            ->whereIn('developments.classroom_id', $ids)
             ->count();
 
         $stats = [
@@ -57,17 +65,8 @@ class DevelopmentController extends Controller
         ];
 
         // Query sesuai filter, dipakai untuk tombol tanggal dan isinya
-        $query = Development::query()
-            ->visibleTo($user)
-            ->whereHas('student', function ($s) use ($request, $scope, $waliIds, $mapelIds) {
-                if ($scope !== 'all') {
-                    $s->whereIn('classroom_id', $scope === 'wali' ? $waliIds : $mapelIds);
-                }
-
-                if ($request->filled('classroom_id')) {
-                    $s->where('classroom_id', $request->classroom_id);
-                }
-
+        $query = $this->catatanTerlihat($user)
+            ->whereHas('student', function ($s) use ($request) {
                 if ($request->filled('q')) {
                     $term = trim($request->q);
 
@@ -75,9 +74,30 @@ class DevelopmentController extends Controller
                         ->orWhere('nis', 'like', "%{$term}%"));
                 }
             })
+            ->when($scope !== 'all', fn ($q) => $q->whereIn('developments.classroom_id', $scope === 'wali' ? $waliIds : $mapelIds))
+            ->when($request->classroom_id, fn ($q, $v) => $q->where('developments.classroom_id', $v))
             ->when($request->subject_id, fn ($q, $v) => $q->where('subject_id', $v))
             ->when($request->teacher_id, fn ($q, $v) => $q->where('teacher_id', $v))
             ->when($request->date_from, fn ($q, $v) => $q->whereDate('monitoring_date', '>=', $v));
+
+        $this->pisahArsip($query, $arsip);
+
+        if ($tahun) {
+            $query->whereBetween(DB::raw('DATE(monitoring_date)'), ["{$tahun}-07-01", ($tahun + 1) . '-06-30']);
+        }
+
+        // Daftar "map" riwayat: satu map per tahun ajaran dan kelas
+        $folders = $pilihFolder
+            ? (clone $query)
+                ->selectRaw('developments.classroom_id as kelas_id,
+                    CASE WHEN MONTH(monitoring_date) >= 7 THEN YEAR(monitoring_date) ELSE YEAR(monitoring_date) - 1 END as tahun,
+                    COUNT(*) as catatan, COUNT(DISTINCT student_id) as siswa')
+                ->groupBy('kelas_id', 'tahun')
+                ->orderByDesc('tahun')
+                ->toBase()
+                ->get()
+                ->groupBy('tahun')
+            : collect();
 
         // Tombol tanggal: 7 tanggal per halaman, terbaru di depan
         $dates = (clone $query)
@@ -94,12 +114,15 @@ class DevelopmentController extends Controller
             $selectedDate = $dates->first()?->tgl;
         }
 
+        $semuaKelas = Classroom::all()->keyBy('id');
+
         // Catatan pada tanggal terpilih, kelas wali ditaruh paling atas
         $groups = $selectedDate
             ? (clone $query)
                 ->with(['student.classroom', 'teacher', 'video'])
                 ->whereDate('monitoring_date', $selectedDate)
                 ->get()
+                ->each(fn ($d) => $this->pakaiKelasCatatan($d, $semuaKelas))
                 ->sortBy(fn ($d) => $d->student->name)
                 ->groupBy(fn ($d) => $d->student->classroom_id)
                 ->sortBy(fn ($items, $id) => [
@@ -122,6 +145,13 @@ class DevelopmentController extends Controller
             'kelasInfo'    => $kelasInfo,
             'stats'        => $stats,
             'scope'        => $scope,
+            'arsip'        => $arsip,
+            'tahun'        => $tahun,
+            'pilihFolder'  => $pilihFolder,
+            'folders'      => $folders,
+            'semuaKelas'   => $semuaKelas,
+            'jumlahAktif'  => $jumlahAktif,
+            'jumlahArsip'  => $jumlahArsip,
         ]);
     }
 
@@ -238,7 +268,7 @@ class DevelopmentController extends Controller
 
         $subject = Subject::findOrFail($data['subject_id']);
 
-        $development = DB::transaction(function () use ($data, $guru, $subject) {
+        $development = DB::transaction(function () use ($data, $guru, $subject, $student) {
             $development = Development::create([
                 'student_id'      => $data['student_id'],
                 'teacher_id'      => $guru->id,
@@ -251,7 +281,11 @@ class DevelopmentController extends Controller
                 'suggestion'      => $data['suggestion'] ?? null,
             ]);
 
-            $development->forceFill(['video_url' => $data['video_url'] ?? null])->save();
+            // classroom_id = kelas siswa saat catatan dibuat (tidak berubah walau naik kelas)
+            $development->forceFill([
+                'video_url'    => $data['video_url'] ?? null,
+                'classroom_id' => $student->classroom_id,
+            ])->save();
 
             $this->syncVideo($development);
 
@@ -273,16 +307,20 @@ class DevelopmentController extends Controller
     public function show(Request $request, Development $development)
     {
         // Hanya catatan yang boleh dilihat oleh pengguna ini.
-        $development = Development::visibleTo($request->user())
+        $development = $this->catatanTerlihat($request->user())
             ->with(['student.classroom', 'teacher', 'video'])
             ->findOrFail($development->id);
+
+        $this->pakaiKelasCatatan($development, Classroom::all()->keyBy('id'));
 
         return view('developments.show', compact('development'));
     }
 
     public function edit(Request $request, Development $development)
     {
+        $this->pastikanTerlihat($request->user(), $development);
         Gate::authorize('update', $development);
+        $this->pastikanBelumDiarsipkan($development);
 
         // parents dimuat agar form edit bisa menampilkan penerima WhatsApp.
         $development->load('student.classroom', 'student.parents');
@@ -291,7 +329,7 @@ class DevelopmentController extends Controller
 
         abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
 
-        $subjects = $this->allowedSubjects($guru, (int) $development->student->classroom_id);
+        $subjects = $this->allowedSubjects($guru, $this->kelasCatatan($development));
 
         return view('developments.edit', compact('development', 'subjects'));
     }
@@ -301,7 +339,9 @@ class DevelopmentController extends Controller
      */
     public function update(Request $request, Development $development, ParentNotifier $notifier)
     {
+        $this->pastikanTerlihat($request->user(), $development);
         Gate::authorize('update', $development);
+        $this->pastikanBelumDiarsipkan($development);
 
         $data = $request->validate([
             'subject_id'      => ['required', 'integer', 'exists:subjects,id'],
@@ -322,7 +362,7 @@ class DevelopmentController extends Controller
         $development->loadMissing('student.classroom');
 
         abort_unless(
-            $this->allowedSubjects($guru, (int) $development->student->classroom_id)->contains('id', (int) $data['subject_id']),
+            $this->allowedSubjects($guru, $this->kelasCatatan($development))->contains('id', (int) $data['subject_id']),
             403,
             'Anda tidak berwenang untuk mata pelajaran ini.'
         );
@@ -363,7 +403,9 @@ class DevelopmentController extends Controller
      */
     public function destroy(Request $request, Development $development)
     {
+        $this->pastikanTerlihat($request->user(), $development);
         Gate::authorize('delete', $development);
+        $this->pastikanBelumDiarsipkan($development);
 
         $studentId = $development->student_id;
 
@@ -378,6 +420,84 @@ class DevelopmentController extends Controller
         return redirect()
             ->route('developments.index')
             ->with('success', 'Data perkembangan dan video rekomendasinya berhasil dihapus.');
+    }
+
+    /**
+     * Catatan yang boleh dilihat.
+     * Guru: catatan buatannya sendiri (tetap tersimpan walau siswa sudah naik),
+     * atau, bila ia wali kelas, catatan yang dibuat di kelasnya untuk siswa
+     * yang masih di kelas itu. Riwayat kelas lama tidak ikut ke guru baru.
+     */
+    private function catatanTerlihat(User $user): Builder
+    {
+        $guru = $user->guru;
+
+        if (! $guru) {
+            return Development::query()->visibleTo($user);
+        }
+
+        $waliIds = $this->classroomRoles($guru)->filter(fn ($i) => $i['wali'])->keys()->all();
+
+        return Development::query()->where(function ($q) use ($guru, $waliIds) {
+            $q->where('developments.teacher_id', $guru->id)
+                ->orWhere(function ($w) use ($waliIds) {
+                    $w->whereIn('developments.classroom_id', $waliIds)
+                        ->whereHas('student', fn ($s) => $s->whereColumn('students.classroom_id', 'developments.classroom_id'));
+                });
+        });
+    }
+
+    /**
+     * Arsip = siswa sudah diproses kenaikan (naik/tinggal) dari kelas catatan itu
+     * sesudah catatan dibuat, atau siswa sudah tidak di kelas tersebut.
+     */
+    private function pisahArsip(Builder $query, bool $arsip): Builder
+    {
+        $diarsipkan = function ($q) {
+            $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('kenaikan_kelas as kk')
+                ->whereColumn('kk.student_id', 'developments.student_id')
+                ->whereColumn('kk.dari_classroom_id', 'developments.classroom_id')
+                ->whereColumn('kk.created_at', '>=', 'developments.created_at'))
+              ->orWhereHas('student', fn ($s) => $s->whereColumn('students.classroom_id', '!=', 'developments.classroom_id'));
+        };
+
+        return $arsip ? $query->where($diarsipkan) : $query->whereNot($diarsipkan);
+    }
+
+    private function pastikanBelumDiarsipkan(Development $development): void
+    {
+        abort_if(
+            $this->pisahArsip(Development::query()->whereKey($development->id), true)->exists(),
+            403,
+            'Catatan ini sudah masuk riwayat dan hanya bisa dilihat.'
+        );
+    }
+
+    private function pastikanTerlihat(User $user, Development $development): void
+    {
+        abort_unless($this->catatanTerlihat($user)->whereKey($development->id)->exists(), 404);
+    }
+
+    private function kelasCatatan(Development $development): int
+    {
+        return (int) ($development->classroom_id ?? $development->student->classroom_id);
+    }
+
+    /** Tampilkan catatan di bawah kelas saat dicatat, bukan kelas siswa sekarang. */
+    private function pakaiKelasCatatan(Development $development, Collection $semuaKelas): void
+    {
+        $kelas = $semuaKelas->get($development->classroom_id);
+
+        if (! $kelas || ! $development->student) {
+            return;
+        }
+
+        // Disalin supaya data siswa asli tidak ikut berubah
+        $siswa = clone $development->student;
+        $siswa->classroom_id = $kelas->id;
+        $siswa->setRelation('classroom', $kelas);
+
+        $development->setRelation('student', $siswa);
     }
 
     /** Tanggal monitoring tidak boleh melewati hari ini menurut WITA. */
