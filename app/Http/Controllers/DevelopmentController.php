@@ -32,49 +32,36 @@ class DevelopmentController extends Controller
             'subject_id'   => ['nullable', 'integer'],
             'teacher_id'   => ['nullable', 'integer'],
             'date_from'    => ['nullable', 'date'],
+            'tanggal'      => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         // [classroom_id => ['wali' => bool, 'mapel' => [nama mapel...]]]
         $kelasInfo = $guru ? $this->classroomRoles($guru) : collect();
 
-        $semuaIds = $kelasInfo->keys()->map(fn ($id) => (int) $id)->all();
+        $semuaIds = $kelasInfo->keys()->all();
+        $waliIds  = $kelasInfo->filter(fn ($info) => $info['wali'])->keys()->all();
+        $mapelIds = $kelasInfo->reject(fn ($info) => $info['wali'])->keys()->all();
 
-        $waliIds = $kelasInfo
-            ->filter(fn ($info) => $info['wali'])
-            ->keys()->map(fn ($id) => (int) $id)->all();
-
-        $mapelIds = $kelasInfo
-            ->reject(fn ($info) => $info['wali'])
-            ->keys()->map(fn ($id) => (int) $id)->all();
-
-        $scope = in_array($request->query('scope'), ['wali', 'mapel'], true)
-            ? $request->query('scope')
-            : 'all';
-
-        $idsDiScope = match ($scope) {
-            'wali'  => $waliIds,
-            'mapel' => $mapelIds,
-            default => $semuaIds,
-        };
+        $scope = $request->query('scope') ?: 'all';
 
         // Jumlah catatan per tab
         $dasar = Development::query()->visibleTo($user)->whereHas('student');
+        $diKelas = fn (array $ids) => (clone $dasar)
+            ->whereHas('student', fn ($s) => $s->whereIn('classroom_id', $ids))
+            ->count();
 
         $stats = [
             'all'   => (clone $dasar)->count(),
-            'wali'  => (clone $dasar)
-                ->whereHas('student', fn ($s) => $s->whereIn('classroom_id', $waliIds))
-                ->count(),
-            'mapel' => (clone $dasar)
-                ->whereHas('student', fn ($s) => $s->whereIn('classroom_id', $mapelIds))
-                ->count(),
+            'wali'  => $diKelas($waliIds),
+            'mapel' => $diKelas($mapelIds),
         ];
 
-        $developments = Development::with(['student.classroom', 'teacher', 'video'])
+        // Query sesuai filter, dipakai untuk tombol tanggal dan isinya
+        $query = Development::query()
             ->visibleTo($user)
-            ->whereHas('student', function ($s) use ($request, $scope, $idsDiScope) {
+            ->whereHas('student', function ($s) use ($request, $scope, $waliIds, $mapelIds) {
                 if ($scope !== 'all') {
-                    $s->whereIn('classroom_id', $idsDiScope);
+                    $s->whereIn('classroom_id', $scope === 'wali' ? $waliIds : $mapelIds);
                 }
 
                 if ($request->filled('classroom_id')) {
@@ -84,34 +71,51 @@ class DevelopmentController extends Controller
                 if ($request->filled('q')) {
                     $term = trim($request->q);
 
-                    $s->where(function ($w) use ($term) {
-                        $w->where('name', 'like', "%{$term}%")
-                            ->orWhere('nis', 'like', "%{$term}%");
-                    });
+                    $s->where(fn ($w) => $w->where('name', 'like', "%{$term}%")
+                        ->orWhere('nis', 'like', "%{$term}%"));
                 }
             })
             ->when($request->subject_id, fn ($q, $v) => $q->where('subject_id', $v))
             ->when($request->teacher_id, fn ($q, $v) => $q->where('teacher_id', $v))
-            ->when($request->date_from, fn ($q, $v) => $q->whereDate('monitoring_date', '>=', $v))
-            // Urut per kelas (supaya tersusun berkelompok), lalu terbaru di atas
-            ->orderBy(
-                Classroom::query()
-                    ->select('classrooms.name')
-                    ->join('students', 'students.classroom_id', '=', 'classrooms.id')
-                    ->whereColumn('students.id', 'developments.student_id')
-                    ->limit(1)
-            )
-            ->latest('monitoring_date')
-            ->latest('id')
-            ->paginate(15)
-            ->withQueryString();
+            ->when($request->date_from, fn ($q, $v) => $q->whereDate('monitoring_date', '>=', $v));
+
+        // Tombol tanggal: 7 tanggal per halaman, terbaru di depan
+        $dates = (clone $query)
+            ->selectRaw('DATE(monitoring_date) as tgl, COUNT(*) as total')
+            ->groupByRaw('DATE(monitoring_date)')
+            ->orderByDesc('tgl')
+            ->toBase()
+            ->paginate(7)
+            ->appends($request->except(['page', 'tanggal']));
+
+        $selectedDate = $request->query('tanggal');
+
+        if (! $selectedDate || ! (clone $query)->whereDate('monitoring_date', $selectedDate)->exists()) {
+            $selectedDate = $dates->first()?->tgl;
+        }
+
+        // Catatan pada tanggal terpilih, kelas wali ditaruh paling atas
+        $groups = $selectedDate
+            ? (clone $query)
+                ->with(['student.classroom', 'teacher', 'video'])
+                ->whereDate('monitoring_date', $selectedDate)
+                ->get()
+                ->sortBy(fn ($d) => $d->student->name)
+                ->groupBy(fn ($d) => $d->student->classroom_id)
+                ->sortBy(fn ($items, $id) => [
+                    ($kelasInfo->get($id)['wali'] ?? false) ? 0 : 1,
+                    $items->first()->student->classroom?->name,
+                ])
+            : collect();
 
         $classrooms = $guru
             ? Classroom::whereIn('id', $semuaIds)->orderBy('name')->get()
             : Classroom::orderBy('name')->get();
 
         return view('developments.index', [
-            'developments' => $developments,
+            'dates'        => $dates,
+            'selectedDate' => $selectedDate,
+            'groups'       => $groups,
             'classrooms'   => $classrooms,
             'subjects'     => Subject::orderBy('name')->get(),
             'teachers'     => Guru::orderBy('nama')->get(),
@@ -122,8 +126,7 @@ class DevelopmentController extends Controller
     }
 
     /**
-     * Form input monitoring.
-     * Siswa boleh sudah dipilih (?student=ID, mis. dari detail siswa)
+     * Form input monitoring. Siswa boleh sudah dipilih (?student=ID)
      * atau dipilih langsung di form.
      */
     public function create(Request $request)
@@ -132,7 +135,6 @@ class DevelopmentController extends Controller
 
         abort_unless($guru, 403, 'Profil guru tidak ditemukan.');
 
-        // Siswa yang sudah dipilih dari halaman lain (opsional)
         $student = null;
 
         if ($request->filled('student')) {
@@ -190,7 +192,7 @@ class DevelopmentController extends Controller
             ])
             ->values();
 
-        // Kosong dulu: daftar mapel diisi otomatis (JavaScript) setelah siswa dipilih.
+        // Daftar mapel diisi otomatis (JavaScript) setelah siswa dipilih.
         $subjects = collect();
 
         return view('developments.create', compact(
@@ -204,8 +206,7 @@ class DevelopmentController extends Controller
     }
 
     /**
-     * Menyimpan monitoring (termasuk video rekomendasi) lalu
-     * mengirim pemberitahuan WhatsApp ke orang tua secara otomatis.
+     * Menyimpan monitoring lalu mengirim WhatsApp ke orang tua.
      */
     public function store(Request $request, ParentNotifier $notifier)
     {
@@ -252,7 +253,6 @@ class DevelopmentController extends Controller
 
             $development->forceFill(['video_url' => $data['video_url'] ?? null])->save();
 
-            // Sinkronkan ke tabel videos (dipakai detail siswa & halaman orang tua)
             $this->syncVideo($development);
 
             return $development;
@@ -265,7 +265,6 @@ class DevelopmentController extends Controller
             $this->buildMessage($student, $development, $guru, false)
         );
 
-        // Langsung tampilkan catatan yang baru disimpan (lengkap dengan video).
         return redirect()
             ->route('developments.show', $development)
             ->with('success', 'Monitoring berhasil disimpan. ' . ParentNotifier::describe($summary));
@@ -298,8 +297,7 @@ class DevelopmentController extends Controller
     }
 
     /**
-     * Memperbarui monitoring lalu mengirim ulang pemberitahuan WhatsApp
-     * ke orang tua (pesan menyatakan penilaian telah diperbarui).
+     * Memperbarui monitoring lalu mengirim ulang WhatsApp ke orang tua.
      */
     public function update(Request $request, Development $development, ParentNotifier $notifier)
     {
@@ -344,11 +342,9 @@ class DevelopmentController extends Controller
 
             $development->forceFill(['video_url' => $data['video_url'] ?? null])->save();
 
-            // Video diganti / dihapus / ditambah mengikuti isi form
             $this->syncVideo($development);
         });
 
-        // Segarkan data terbaru lalu kirim WhatsApp ke orang tua.
         $development->refresh();
 
         $summary = $notifier->notify(
@@ -363,12 +359,7 @@ class DevelopmentController extends Controller
     }
 
     /**
-     * Menghapus monitoring. Video rekomendasinya ikut terhapus
-     * (event deleting di model Development), sehingga di detail siswa
-     * dan halaman orang tua juga hilang.
-     *
-     * Jika dihapus dari halaman detail siswa (from=student),
-     * pengguna dikembalikan ke halaman tersebut.
+     * Menghapus monitoring. Videonya ikut terhapus (event deleting di model).
      */
     public function destroy(Request $request, Development $development)
     {
@@ -389,9 +380,7 @@ class DevelopmentController extends Controller
             ->with('success', 'Data perkembangan dan video rekomendasinya berhasil dihapus.');
     }
 
-    /**
-     * Tanggal monitoring tidak boleh melewati hari ini menurut WITA.
-     */
+    /** Tanggal monitoring tidak boleh melewati hari ini menurut WITA. */
     private function dateRules(): array
     {
         return [
@@ -401,9 +390,7 @@ class DevelopmentController extends Controller
         ];
     }
 
-    /**
-     * Aturan validasi link video YouTube.
-     */
+    /** Aturan validasi link video YouTube. */
     private function videoRules(): array
     {
         return [
@@ -421,9 +408,7 @@ class DevelopmentController extends Controller
 
     /**
      * Samakan tabel videos dengan developments.video_url.
-     * - Ada link   : buat / perbarui video milik monitoring ini
-     * - Link kosong: hapus video milik monitoring ini
-     * Video yang dibuat lewat "Rekomendasi Video" (development_id kosong) tidak disentuh.
+     * Video dari "Rekomendasi Video" (development_id kosong) tidak disentuh.
      */
     private function syncVideo(Development $development): void
     {
@@ -447,7 +432,7 @@ class DevelopmentController extends Controller
         ];
 
         if ($existing) {
-            // Hindari bentrok unique (student_id + youtube_video_id) dengan baris lain
+            // Hindari bentrok unique (student_id + youtube_video_id)
             Video::where('student_id', $development->student_id)
                 ->where('youtube_video_id', $youtubeId)
                 ->where('id', '!=', $existing->id)
@@ -468,7 +453,7 @@ class DevelopmentController extends Controller
     }
 
     /**
-     * Peran guru di tiap kelas: wali kelas dan/atau guru mapel.
+     * Peran guru di tiap kelas.
      * Hasil: [classroom_id => ['wali' => bool, 'mapel' => [nama mapel...]]]
      */
     private function classroomRoles(Guru $guru): Collection
@@ -503,7 +488,6 @@ class DevelopmentController extends Controller
 
     /**
      * Mapel yang boleh dimonitor guru pada satu kelas.
-     * Sumber: tabel pivot teacher_assignment_subject (cadangan: kolom subject lama).
      * Wali kelas tanpa mapel khusus boleh memonitor semua mapel.
      */
     private function allowedSubjects(Guru $guru, int $classroomId): Collection
@@ -537,11 +521,7 @@ class DevelopmentController extends Controller
     }
 
     /**
-     * Pesan WhatsApp untuk orang tua: kalimat pendek, mudah dipahami,
-     * disertai langkah membuka website. Jam memakai WITA.
-     * Isi penilaian lengkap hanya dapat dilihat melalui website.
-     *
-     * @param bool $isUpdate true bila pesan dikirim karena catatan diedit
+     * Pesan WhatsApp untuk orang tua. Jam memakai WITA.
      */
     private function buildMessage(Student $student, Development $development, Guru $guru, bool $isUpdate = false): string
     {
@@ -549,7 +529,6 @@ class DevelopmentController extends Controller
         $tglKirim = $dikirim->translatedFormat('l, d F Y');
         $jamKirim = $dikirim->format('H.i') . ' WITA';
 
-        // Tanggal penilaian hanya berupa tanggal, jadi tidak perlu dikonversi zona waktu.
         $tglNilai = $development->monitoring_date->copy()->locale('id')->translatedFormat('l, d F Y');
         $namaGuru = $guru->nama ?: ($development->teacher?->nama ?? 'Guru');
         $adaVideo = filled($development->video_url);

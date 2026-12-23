@@ -9,6 +9,7 @@ use App\Models\Subject;
 use App\Models\TeacherAssignment;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -21,36 +22,31 @@ class AssignmentController extends Controller
     private const MAKS_MAPEL_GURU = 2;
 
     /**
-     * Menampilkan daftar penugasan guru.
+     * Daftar penugasan: satu guru tampil satu kali.
      */
     public function index(Request $request)
     {
         $request->validate([
-            'teacher_id' => [
-                'nullable',
-                'integer',
-                'exists:gurus,id',
-            ],
+            'teacher_id' => ['nullable', 'integer', 'exists:gurus,id'],
         ]);
 
-        $assignments = TeacherAssignment::with([
-                'teacher',
-                'classroom',
-                'subject',
-                'subjects',
-            ])
+        $gurus = Guru::whereHas('assignments')
+            ->with(['assignments.classroom', 'assignments.subject', 'assignments.subjects'])
             ->when(
                 $request->teacher_id,
-                fn ($query, $value) => $query->where('teacher_id', $value)
+                fn ($query, $value) => $query->whereKey($value)
             )
-            ->orderBy('teacher_id')
-            ->orderBy('type')
-            ->orderBy('classroom_id')
-            ->paginate(20)
+            ->orderBy('nama')
+            ->paginate(18)
             ->withQueryString();
 
+        // [id guru => daftar kelas yang sudah dikelompokkan]
+        $kelasGuru = $gurus->getCollection()
+            ->mapWithKeys(fn ($guru) => [$guru->id => $this->kelompokkanPerKelas($guru->assignments)]);
+
         return view('assignments.index', [
-            'assignments' => $assignments,
+            'gurus' => $gurus,
+            'kelasGuru' => $kelasGuru,
             // Pilihan di form: hanya guru yang datanya lengkap (NIP tidak wajib)
             'teachers' => Guru::lengkap()->orderBy('nama')->get(),
             // Pilihan di filter: semua guru yang punya penugasan
@@ -63,50 +59,37 @@ class AssignmentController extends Controller
     }
 
     /**
-     * Detail satu penugasan.
+     * Detail: seluruh penugasan milik guru dari penugasan yang diklik.
      */
     public function show(TeacherAssignment $assignment)
     {
-        $assignment->load(['teacher.user', 'classroom', 'subject', 'subjects']);
+        $assignment->load('teacher.user');
 
-        $guru = $assignment->teacher;
+        $semua = TeacherAssignment::with(['classroom', 'subject', 'subjects'])
+            ->where('teacher_id', $assignment->teacher_id)
+            ->get();
 
-        $siswa = Student::where('classroom_id', $assignment->classroom_id)
+        $kelas = $this->kelompokkanPerKelas($semua);
+        $idKelas = $semua->pluck('classroom_id')->unique();
+
+        $siswa = Student::whereIn('classroom_id', $idKelas)
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->groupBy('classroom_id');
 
-        // Monitoring yang dibuat guru ini untuk siswa di kelas ini
-        $totalMonitoring = 0;
-        $monitoringTerbaru = collect();
-
-        if ($guru) {
-            $monitoring = $guru->developments()
-                ->whereHas('student', fn ($s) => $s->where('classroom_id', $assignment->classroom_id));
-
-            $totalMonitoring = (clone $monitoring)->count();
-
-            $monitoringTerbaru = (clone $monitoring)
-                ->with('student')
-                ->latest('monitoring_date')
-                ->latest('id')
-                ->limit(5)
-                ->get();
-        }
-
-        // Guru lain yang bertugas di kelas yang sama
+        // Guru lain di kelas-kelas tersebut
         $rekan = TeacherAssignment::with(['teacher', 'subject', 'subjects'])
-            ->where('classroom_id', $assignment->classroom_id)
-            ->where('id', '!=', $assignment->id)
+            ->whereIn('classroom_id', $idKelas)
+            ->where('teacher_id', '!=', $assignment->teacher_id)
             ->orderBy('type')
-            ->get();
+            ->get()
+            ->groupBy('classroom_id');
 
         return view('assignments.show', [
-            'assignment' => $assignment,
-            'guru' => $guru,
-            'mapel' => $this->daftarMapel($assignment),
+            'guru' => $assignment->teacher,
+            'kelasWali' => $kelas->where('wali', true)->values(),
+            'kelasMapel' => $kelas->where('wali', false)->values(),
             'siswa' => $siswa,
-            'totalMonitoring' => $totalMonitoring,
-            'monitoringTerbaru' => $monitoringTerbaru,
             'rekan' => $rekan,
         ]);
     }
@@ -136,24 +119,14 @@ class AssignmentController extends Controller
         $waliKelas = $assignment->isHomeroom();
 
         $data = $request->validate([
-            'classroom_id' => [
-                'required',
-                'integer',
-                'exists:classrooms,id',
-            ],
-
+            'classroom_id' => ['required', 'integer', 'exists:classrooms,id'],
             'subject_ids' => [
                 'required',
                 'array',
                 'min:1',
                 Rule::when(! $waliKelas, ['max:' . self::MAKS_MAPEL_GURU]),
             ],
-
-            'subject_ids.*' => [
-                'integer',
-                'distinct',
-                'exists:subjects,id',
-            ],
+            'subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
         ], [
             'subject_ids.required' => 'Centang minimal satu mata pelajaran.',
             'subject_ids.min' => 'Centang minimal satu mata pelajaran.',
@@ -239,30 +212,15 @@ class AssignmentController extends Controller
                         ->whereNotNull('nomor_kontak')->where('nomor_kontak', '!=', '');
                 }),
             ],
-
-            'type' => [
-                'required',
-                Rule::in(['homeroom', 'subject']),
-            ],
-
-            'classroom_id' => [
-                'required',
-                'integer',
-                'exists:classrooms,id',
-            ],
-
+            'type' => ['required', Rule::in(['homeroom', 'subject'])],
+            'classroom_id' => ['required', 'integer', 'exists:classrooms,id'],
             'subject_ids' => [
                 'required',
                 'array',
                 'min:1',
                 Rule::when($type === 'subject', ['max:' . self::MAKS_MAPEL_GURU]),
             ],
-
-            'subject_ids.*' => [
-                'integer',
-                'distinct',
-                'exists:subjects,id',
-            ],
+            'subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
         ], [
             'teacher_id.exists' => 'Guru tidak ditemukan atau datanya belum lengkap. Lengkapi dulu nama, akun, dan nomor kontak di Data Guru.',
             'subject_ids.required' => 'Centang minimal satu mata pelajaran.',
@@ -294,18 +252,49 @@ class AssignmentController extends Controller
     }
 
     /**
-     * Menghapus penugasan guru.
+     * Menghapus satu penugasan. Kalau guru masih punya penugasan lain,
+     * tetap berada di halaman detail guru tersebut.
      */
     public function destroy(TeacherAssignment $assignment)
     {
+        $idGuru = $assignment->teacher_id;
+
         $assignment->delete();
 
-        return redirect()
-            ->route('assignments.index')
-            ->with(
-                'success',
-                'Penugasan dihapus. Data monitoring yang sudah ada tetap tersimpan.'
-            );
+        $lainnya = TeacherAssignment::where('teacher_id', $idGuru)->first();
+
+        $tujuan = $lainnya
+            ? redirect()->route('assignments.show', $lainnya)
+            : redirect()->route('assignments.index');
+
+        return $tujuan->with(
+            'success',
+            'Penugasan dihapus. Data monitoring yang sudah ada tetap tersimpan.'
+        );
+    }
+
+    /**
+     * Satu kelas tampil satu kali, dengan gabungan mapelnya.
+     */
+    private function kelompokkanPerKelas(Collection $penugasan): Collection
+    {
+        return $penugasan
+            ->groupBy('classroom_id')
+            ->map(function ($baris, $idKelas) {
+                return [
+                    'id' => (int) $idKelas,
+                    'nama' => $baris->first()->classroom?->name ?? '-',
+                    'wali' => $baris->contains(fn ($b) => $b->isHomeroom()),
+                    'mapel' => $baris
+                        ->flatMap(fn ($b) => $this->daftarMapel($b))
+                        ->unique('id')
+                        ->pluck('name')
+                        ->values(),
+                    'penugasan' => $baris->values(),
+                ];
+            })
+            ->sortBy('nama', SORT_NATURAL)
+            ->values();
     }
 
     /**

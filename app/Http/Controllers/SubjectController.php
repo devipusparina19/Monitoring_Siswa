@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\TeacherAssignment;
 use App\Models\Development;
-use App\Models\Student;
 use App\Models\Subject;
+use App\Models\TeacherAssignment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 class SubjectController extends Controller
@@ -17,132 +17,43 @@ class SubjectController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
+        // [subject_id => daftar guru beserta kelasnya]
+        $pengajar = $this->petaPengajar();
+
         $subjects = Subject::query()
-            ->withCount(['assignments', 'developments'])
-            ->with(['assignments.teacher', 'assignments.classroom'])
+            ->withCount('developments')
             ->when(
                 $request->q,
-                fn ($query, $term) => $query->where(
-                    'name',
-                    'like',
-                    "%{$term}%"
-                )
+                fn ($query, $term) => $query->where('name', 'like', "%{$term}%")
             )
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
 
         $stats = [
-            'mapel' => Subject::count(),
-
-            'tanpa_guru' => Subject::doesntHave('assignments')->count(),
-
-            'guru' => TeacherAssignment::whereNotNull('subject_id')
-                ->distinct()
-                ->count('teacher_id'),
-
-            'penugasan' => TeacherAssignment::whereNotNull('subject_id')
-                ->count(),
+            'mapel'      => Subject::count(),
+            'guru'       => $pengajar->flatten(1)->pluck('model.id')->unique()->count(),
+            'tanpa_guru' => Subject::whereNotIn('id', $pengajar->keys())->count(),
         ];
 
-        return view('subjects.index', compact('subjects', 'stats'));
+        return view('subjects.index', compact('subjects', 'stats', 'pengajar'));
     }
 
     public function show(Subject $subject)
     {
         $subject->loadCount('developments');
 
-        $assignments = $subject->assignments()
-            ->with(['teacher', 'classroom.homeroomAssignment'])
-            ->get()
-            ->filter(fn ($a) => $a->teacher && $a->classroom);
+        $perGuru = $this->petaPengajar()->get($subject->id, collect());
 
-        $siswaPerKelas = Student::query()
-            ->whereIn(
-                'classroom_id',
-                $assignments->pluck('classroom_id')->unique()
-            )
-            ->selectRaw('classroom_id, count(*) as total')
-            ->groupBy('classroom_id')
-            ->pluck('total', 'classroom_id');
+        $jumlahKelas = $perGuru
+            ->flatMap(fn ($g) => $g['kelas']->pluck('model.id'))
+            ->unique()
+            ->count();
 
-        // Guru ini wali kelas dari kelas tersebut?
-        $isWali = fn ($a) =>
-            (int) optional($a->classroom->homeroomAssignment)->teacher_id
-            === (int) $a->teacher_id;
+        $dipakai = $this->penugasanMapel($subject)->exists()
+            || $subject->developments_count > 0;
 
-        // Tampilan 1: per guru -> kelas yang diajar
-        $perGuru = $assignments
-            ->groupBy('teacher_id')
-            ->map(function ($items) use ($siswaPerKelas, $isWali) {
-                $guru = $items->first()->teacher;
-
-                $kelas = $items->unique('classroom_id')
-                    ->map(fn ($a) => [
-                        'model' => $a->classroom,
-                        'nama' => $a->classroom->name,
-                        'siswa' => (int) ($siswaPerKelas[$a->classroom_id] ?? 0),
-                        'wali' => $isWali($a),
-                    ])
-                    ->sortBy('nama', SORT_NATURAL)
-                    ->values();
-
-                return [
-                    'model' => $guru,
-                    'nama' => $guru->nama ?? $guru->name ?? 'Guru',
-                    'kelas' => $kelas,
-                    'siswa' => $kelas->sum('siswa'),
-                ];
-            })
-            ->sortBy(fn ($g) => mb_strtolower($g['nama']))
-            ->values();
-
-        // Tampilan 2: per kelas -> guru yang mengajar mapel ini
-        $perKelas = $assignments
-            ->groupBy('classroom_id')
-            ->map(function ($items) use ($siswaPerKelas, $isWali) {
-                $kelas = $items->first()->classroom;
-
-                $gurus = $items->unique('teacher_id')
-                    ->map(fn ($a) => [
-                        'model' => $a->teacher,
-                        'nama' => $a->teacher->nama ?? $a->teacher->name ?? 'Guru',
-                        'wali' => $isWali($a),
-                    ])
-                    ->sortByDesc('wali')
-                    ->values();
-
-                return [
-                    'model' => $kelas,
-                    'nama' => $kelas->name,
-                    'siswa' => (int) ($siswaPerKelas[$kelas->id] ?? 0),
-                    'gurus' => $gurus,
-                ];
-            })
-            ->sortBy('nama', SORT_NATURAL)
-            ->values();
-
-        $stats = [
-            'guru' => $perGuru->count(),
-            'kelas' => $perKelas->count(),
-            'siswa' => $perKelas->sum('siswa'),
-            'monitoring' => $subject->developments_count,
-        ];
-
-        $latestDevelopments = $subject->developments()
-            ->with('student')
-            ->latest('monitoring_date')
-            ->latest('id')
-            ->limit(5)
-            ->get();
-
-        return view('subjects.show', compact(
-            'subject',
-            'perGuru',
-            'perKelas',
-            'stats',
-            'latestDevelopments'
-        ));
+        return view('subjects.show', compact('subject', 'perGuru', 'jumlahKelas', 'dipakai'));
     }
 
     public function create()
@@ -160,12 +71,10 @@ class SubjectController extends Controller
         ]);
 
         $data = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:100',
-                'unique:subjects,name',
-            ],
+            'name' => ['required', 'string', 'max:100', 'unique:subjects,name'],
+        ], [
+            'name.required' => 'Nama mata pelajaran wajib diisi.',
+            'name.unique'   => 'Mata pelajaran ini sudah ada.',
         ]);
 
         Subject::create($data);
@@ -177,7 +86,8 @@ class SubjectController extends Controller
 
     public function edit(Subject $subject)
     {
-        $subject->loadCount(['assignments', 'developments']);
+        $subject->loadCount('developments');
+        $subject->setAttribute('assignments_count', $this->penugasanMapel($subject)->count());
 
         return view('subjects.form', [
             'subject' => $subject,
@@ -198,12 +108,14 @@ class SubjectController extends Controller
                 'max:100',
                 Rule::unique('subjects', 'name')->ignore($subject->id),
             ],
+        ], [
+            'name.required' => 'Nama mata pelajaran wajib diisi.',
+            'name.unique'   => 'Mata pelajaran ini sudah ada.',
         ]);
 
         $subject->update($data);
 
         // Nama mapel pada catatan lama ikut diperbarui
-        // agar tidak berbeda dengan nama mapel terbaru.
         Development::where('subject_id', $subject->id)
             ->update(['subject' => $subject->name]);
 
@@ -215,7 +127,7 @@ class SubjectController extends Controller
     public function destroy(Subject $subject)
     {
         if (
-            $subject->assignments()->exists()
+            $this->penugasanMapel($subject)->exists()
             || $subject->developments()->exists()
         ) {
             return redirect()
@@ -234,16 +146,72 @@ class SubjectController extends Controller
     }
 
     /**
-     * Nama mapel yang sudah ada (huruf kecil),
-     * untuk menandai saran cepat pada form.
+     * Semua penugasan yang memuat mapel ini, baik lewat kolom subject_id
+     * maupun lewat relasi subjects (banyak mapel per penugasan).
+     */
+    private function penugasanMapel(Subject $subject)
+    {
+        return TeacherAssignment::query()->where(function ($q) use ($subject) {
+            $q->where('subject_id', $subject->id)
+              ->orWhereHas('subjects', fn ($s) => $s->whereKey($subject->id));
+        });
+    }
+
+    /**
+     * Sumber data tunggal untuk daftar dan detail:
+     * [subject_id => [ [model guru, nama, kelas[]], ... ]]
+     */
+    private function petaPengajar(): Collection
+    {
+        return TeacherAssignment::with(['teacher', 'classroom.homeroomAssignment', 'subjects'])
+            ->get()
+            ->filter(fn ($a) => $a->teacher && $a->classroom)
+            ->flatMap(fn ($a) => $a->subjects
+                ->pluck('id')
+                ->push($a->subject_id)
+                ->filter()
+                ->unique()
+                ->map(fn ($id) => ['subject_id' => (int) $id, 'penugasan' => $a]))
+            ->groupBy('subject_id')
+            ->map(fn ($rows) => $this->kelompokkanPerGuru($rows->pluck('penugasan')));
+    }
+
+    /**
+     * Satu guru muncul sekali, dengan seluruh kelas yang diajarnya.
+     */
+    private function kelompokkanPerGuru(Collection $penugasan): Collection
+    {
+        return $penugasan
+            ->groupBy('teacher_id')
+            ->map(function ($items) {
+                $guru = $items->first()->teacher;
+
+                return [
+                    'model' => $guru,
+                    'nama'  => $guru->nama ?? 'Guru',
+                    'kelas' => $items
+                        ->unique('classroom_id')
+                        ->map(fn ($a) => [
+                            'model' => $a->classroom,
+                            'nama'  => $a->classroom->name,
+                            'wali'  => (int) optional($a->classroom->homeroomAssignment)->teacher_id
+                                === (int) $a->teacher_id,
+                        ])
+                        ->sortBy('nama', SORT_NATURAL)
+                        ->values(),
+                ];
+            })
+            ->sortBy(fn ($g) => mb_strtolower($g['nama']))
+            ->values();
+    }
+
+    /**
+     * Nama mapel yang sudah ada (huruf kecil), untuk saran cepat pada form.
      */
     private function existingNames(?Subject $except = null): array
     {
         return Subject::query()
-            ->when(
-                $except,
-                fn ($q) => $q->whereKeyNot($except->id)
-            )
+            ->when($except, fn ($q) => $q->whereKeyNot($except->id))
             ->pluck('name')
             ->map(fn ($n) => mb_strtolower(trim($n)))
             ->all();

@@ -7,308 +7,253 @@
     <a href="{{ route('assignments.index') }}">Penugasan Guru</a> / Detail
 @endsection
 
+@php
+    $namaGuru = $guru?->nama ?? 'Guru dihapus';
+
+    // Nomor 08xx diubah ke 628xx untuk tautan WhatsApp
+    $wa = preg_replace('/\D+/', '', (string) $guru?->nomor_kontak);
+    if (str_starts_with($wa, '0')) {
+        $wa = '62' . substr($wa, 1);
+    }
+
+    // Bagian yang kosong tidak ikut ditampilkan
+    $bagian = collect([
+        [
+            'judul' => 'Sebagai wali kelas',
+            'kelas' => $kelasWali,
+        ],
+        [
+            'judul' => $kelasWali->isNotEmpty()
+                ? 'Mengajar mata pelajaran di kelas lain'
+                : 'Mengajar mata pelajaran',
+            'kelas' => $kelasMapel,
+        ],
+    ])->filter(fn ($b) => $b['kelas']->isNotEmpty());
+@endphp
+
 @push('styles')
     @include('partials.ui-extras')
-    @include('assignments._styles')
+    <style>
+        .pd { width: 100%; display: grid; gap: 24px; color: var(--navy, #17335c); }
+        .pd-muted { color: var(--muted, #5f6b7c); }
+
+        .pd-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 24px;
+            background: var(--navy, #17335c);
+            border-radius: 14px;
+            color: #fff;
+        }
+
+        .pd-name { margin: 0 0 4px; font-size: 1.7rem; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
+        .pd-contact { margin: 0; opacity: .85; overflow-wrap: anywhere; }
+        .pd-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        .pd-section-title { margin: 0 0 12px; font-size: 1.15rem; font-weight: 800; }
+
+        .pd-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+            gap: 16px;
+            align-items: start;
+        }
+
+        .pd-grid.is-single { grid-template-columns: 1fr; }
+
+        .pd-class {
+            background: #fff;
+            border: 1px solid var(--line, #e3e8ef);
+            border-radius: 14px;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .pd-class-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+            padding: 16px 20px;
+            background: var(--soft, #eaf0f8);
+        }
+
+        .pd-class-head h4 { margin: 0; font-size: 1.3rem; font-weight: 800; }
+        .pd-class-body { padding: 18px 20px; display: grid; gap: 16px; }
+        .pd-label { display: block; margin-bottom: 6px; font-size: .85rem; color: var(--muted, #5f6b7c); }
+
+        .pd-mapel { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        .pd-mapel span {
+            padding: 8px 14px;
+            border: 1px solid var(--line, #d5dde8);
+            border-radius: 8px;
+            font-weight: 700;
+        }
+
+        .pd-class details { border-top: 1px solid var(--line, #e3e8ef); padding-top: 12px; }
+        .pd-class summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+
+        .pd-students { max-height: 300px; overflow-y: auto; margin: 8px 0 0; padding-left: 28px; }
+        .pd-students li { padding: 6px 0; overflow-wrap: anywhere; }
+
+        .pd-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 14px;
+            border-top: 1px solid var(--line, #e3e8ef);
+        }
+
+        .pd-actions form { margin: 0; }
+
+        @media (max-width: 575.98px) {
+            .pd-head { padding: 18px; }
+            .pd-name { font-size: 1.35rem; }
+            .pd-head-actions { width: 100%; display: grid; }
+            .pd-class-head, .pd-class-body { padding-left: 16px; padding-right: 16px; }
+        }
+    </style>
 @endpush
 
 @section('content')
 
-@php
-    $namaGuru  = $guru?->nama ?? 'Guru dihapus';
-    $waliKelas = $assignment->isHomeroom();
-    $namaKelas = $assignment->classroom?->name ?? '-';
-    $label     = $namaGuru . ' — ' . ($waliKelas ? 'Wali Kelas ' : '') . $namaKelas;
-@endphp
+<div class="pd">
 
-{{-- RINGKASAN --}}
-<div class="card mb-4">
-    <div class="card-body">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+        <a href="{{ route('assignments.index') }}" class="btn btn-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Kembali ke daftar
+        </a>
+    </div>
 
-            <div class="d-flex align-items-center gap-3">
-                <div class="hero-avatar" aria-hidden="true">{{ strtoupper(mb_substr($namaGuru, 0, 1)) }}</div>
-                <div>
-                    <h2 class="h4 mb-1">{{ $namaGuru }}</h2>
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        @if($waliKelas)
-                            <span class="badge text-bg-primary">Wali Kelas</span>
-                        @else
-                            <span class="chip">Guru Mata Pelajaran</span>
-                        @endif
-                        <span class="text-muted">Kelas {{ $namaKelas }}</span>
-                    </div>
-                </div>
-            </div>
+    @if(session('success'))
+        <div class="alert alert-success mb-0" role="alert">{{ session('success') }}</div>
+    @endif
 
-            <div class="d-flex flex-wrap gap-2">
-                <a href="{{ route('assignments.index') }}" class="btn btn-secondary">
-                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Kembali
+    @if(session('error'))
+        <div class="alert alert-danger mb-0" role="alert">{{ session('error') }}</div>
+    @endif
+
+    <header class="pd-head">
+        <div>
+            <h2 class="pd-name">{{ $namaGuru }}</h2>
+            <p class="pd-contact">
+                {{ $guru?->nomor_kontak ?: 'Nomor kontak belum diisi' }}
+                @if($guru?->user?->email)
+                    <br>{{ $guru->user->email }}
+                @endif
+            </p>
+        </div>
+
+        @if($guru)
+            <div class="pd-head-actions">
+                @if(strlen($wa) >= 10)
+                    <a href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener" class="btn btn-light">
+                        <i class="bi bi-whatsapp" aria-hidden="true"></i> Chat WhatsApp
+                    </a>
+                @endif
+                <a href="{{ route('gurus.show', $guru) }}" class="btn btn-light">Lihat data guru</a>
+                <a href="{{ route('assignments.index', ['tambah' => $guru->id]) }}" class="btn btn-light">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Tambah kelas
                 </a>
-                <a href="{{ route('assignments.edit', $assignment) }}" class="btn btn-primary">
-                    <i class="bi bi-pencil-square" aria-hidden="true"></i> Ubah Penugasan
-                </a>
-                <form action="{{ route('assignments.destroy', $assignment) }}" method="POST"
-                      data-confirm-delete data-name="{{ $label }}">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-outline-danger">
-                        <i class="bi bi-trash3" aria-hidden="true"></i> Hapus
-                    </button>
-                </form>
             </div>
+        @endif
+    </header>
 
-        </div>
-    </div>
-</div>
+    @foreach($bagian as $b)
+        <section>
+            <h3 class="pd-section-title">{{ $b['judul'] }}</h3>
 
-{{-- STATISTIK --}}
-<div class="row g-3 mb-4">
-    @foreach ([
-        ['Mata pelajaran', $mapel->count(), 'bi-journal-bookmark-fill'],
-        ['Siswa di kelas ini', $siswa->count(), 'bi-people-fill'],
-        ['Monitoring oleh guru ini', $totalMonitoring, 'bi-clipboard2-check-fill'],
-        ['Guru lain di kelas ini', $rekan->count(), 'bi-person-badge-fill'],
-    ] as [$judul, $angka, $ikon])
-        <div class="col-6 col-xl-3">
-            <div class="card stat-card h-100">
-                <div class="stat-icon d-none d-sm-grid"><i class="bi {{ $ikon }}"></i></div>
-                <div>
-                    <div class="stat-value">{{ $angka }}</div>
-                    <div class="stat-label">{{ $judul }}</div>
-                </div>
-            </div>
-        </div>
-    @endforeach
-</div>
+            <div class="pd-grid {{ $b['kelas']->count() === 1 ? 'is-single' : '' }}">
+                @foreach($b['kelas'] as $k)
+                    @php
+                        $anak  = $siswa->get($k['id'], collect());
+                        $teman = $rekan->get($k['id'], collect());
+                    @endphp
 
-<div class="row g-4 mb-4">
-
-    {{-- KIRI: GURU + HAK AKSES --}}
-    <div class="col-12 col-lg-5">
-
-        <div class="card mb-4">
-            <div class="card-body">
-                <h3 class="form-section-title">
-                    <i class="bi bi-person-vcard-fill" aria-hidden="true"></i> Informasi Guru
-                </h3>
-
-                @if($guru)
-                    <dl class="info-list">
-                        <div>
-                            <dt>Nama</dt>
-                            <dd><a href="{{ route('gurus.show', $guru) }}">{{ $guru->nama }}</a></dd>
+                    <article class="pd-class">
+                        <div class="pd-class-head">
+                            <h4>Kelas {{ $k['nama'] }}</h4>
+                            <span class="pd-muted">{{ $anak->count() }} siswa</span>
                         </div>
-                        <div>
-                            <dt>NIP</dt>
-                            <dd>{{ $guru->nip ?: '-' }}</dd>
-                        </div>
-                        <div>
-                            <dt>Nomor kontak</dt>
-                            <dd>{{ $guru->nomor_kontak ?: '-' }}</dd>
-                        </div>
-                        <div>
-                            <dt>Email akun</dt>
-                            <dd>{{ $guru->user?->email ?? '-' }}</dd>
-                        </div>
-                        <div>
-                            <dt>Status akun</dt>
-                            <dd>
-                                @if(($guru->user?->status_akun) === 'aktif')
-                                    <span class="badge text-bg-success">Aktif</span>
-                                @elseif($guru->user)
-                                    <span class="badge text-bg-secondary">{{ ucfirst($guru->user->status_akun ?? 'Tidak aktif') }}</span>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </dd>
-                        </div>
-                    </dl>
-                @else
-                    <p class="text-muted mb-0">Data guru sudah dihapus.</p>
-                @endif
-            </div>
-        </div>
 
-        <div class="card">
-            <div class="card-body">
-                <h3 class="form-section-title">
-                    <i class="bi bi-shield-check" aria-hidden="true"></i> Hak Akses
-                </h3>
+                        <div class="pd-class-body">
+                            <div>
+                                <span class="pd-label">Mata pelajaran yang diajar</span>
+                                <div class="pd-mapel">
+                                    @forelse($k['mapel'] as $nama)
+                                        <span>{{ $nama }}</span>
+                                    @empty
+                                        <span>{{ $k['wali'] ? 'Semua mata pelajaran' : 'Belum ada mata pelajaran' }}</span>
+                                    @endforelse
+                                </div>
+                            </div>
 
-                @if($waliKelas)
-                    <p class="mb-2">
-                        Sebagai <strong>wali kelas</strong>, guru ini bertanggung jawab atas seluruh siswa Kelas {{ $namaKelas }}.
-                    </p>
-                @else
-                    <p class="mb-2">
-                        Sebagai <strong>guru mata pelajaran</strong>, guru ini hanya bisa menilai siswa Kelas {{ $namaKelas }}
-                        untuk mata pelajaran di bawah ini.
-                    </p>
-                @endif
+                            @if($teman->isNotEmpty())
+                                <div>
+                                    <span class="pd-label">Guru lain di kelas ini</span>
+                                    @foreach($teman->groupBy('teacher_id') as $barisGuru)
+                                        @php
+                                            $mapelTeman = $barisGuru->flatMap(function ($r) {
+                                                $nama = $r->subjects->pluck('name');
+                                                return $nama->isNotEmpty() ? $nama : collect([$r->subject?->name])->filter();
+                                            })->unique()->implode(', ');
+                                        @endphp
+                                        <div>
+                                            <a href="{{ route('assignments.show', $barisGuru->first()) }}">{{ $barisGuru->first()->teacher?->nama ?? 'Guru dihapus' }}</a><span class="pd-muted">{{ $mapelTeman ? ': ' . $mapelTeman : '' }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
 
-                <div class="small text-muted mb-1">Mata pelajaran yang boleh dinilai</div>
-                @if($mapel->isNotEmpty())
-                    <div class="d-flex flex-wrap gap-1">
-                        @foreach($mapel as $m)
-                            <span class="chip">{{ $m->name }}</span>
-                        @endforeach
-                    </div>
-                @elseif($waliKelas)
-                    <span class="cell-muted">Semua mata pelajaran</span>
-                @else
-                    <span class="cell-muted">Belum ada mata pelajaran</span>
-                @endif
-            </div>
-        </div>
-
-    </div>
-
-    {{-- KANAN: SISWA --}}
-    <div class="col-12 col-lg-7">
-        <div class="card data-card h-100">
-            <div class="data-card-top">
-                <strong>Siswa Kelas {{ $namaKelas }}</strong>
-                <span class="badge text-bg-primary">{{ $siswa->count() }} siswa</span>
-            </div>
-
-            @if($siswa->isEmpty())
-                <div class="empty-state">
-                    <div class="empty-icon" aria-hidden="true"><i class="bi bi-people"></i></div>
-                    <h3>Belum ada siswa</h3>
-                    <p>Siswa akan tampil di sini setelah dimasukkan ke kelas ini.</p>
-                </div>
-            @else
-                <div class="table-responsive scroll-box">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th scope="col">No.</th>
-                                <th scope="col">NIS</th>
-                                <th scope="col">Nama</th>
-                                <th scope="col">L/P</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($siswa as $s)
-                                <tr>
-                                    <td>{{ $loop->iteration }}</td>
-                                    <td>{{ $s->nis }}</td>
-                                    <td><a href="{{ route('students.show', $s) }}">{{ $s->name }}</a></td>
-                                    <td>{{ $s->gender }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-</div>
-
-{{-- GURU LAIN DI KELAS INI --}}
-<div class="card data-card mb-4">
-    <div class="data-card-top">
-        <strong>Guru Lain di Kelas {{ $namaKelas }}</strong>
-        <span class="badge text-bg-primary">{{ $rekan->count() }} penugasan</span>
-    </div>
-
-    @if($rekan->isEmpty())
-        <div class="empty-state">
-            <div class="empty-icon" aria-hidden="true"><i class="bi bi-diagram-3"></i></div>
-            <h3>Belum ada guru lain</h3>
-            <p>Hanya guru ini yang ditugaskan di kelas ini.</p>
-        </div>
-    @else
-        <div class="table-responsive">
-            <table class="table table-hover table-stack align-middle">
-                <thead>
-                    <tr>
-                        <th scope="col">Guru</th>
-                        <th scope="col">Jenis</th>
-                        <th scope="col">Mata Pelajaran</th>
-                        <th scope="col">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($rekan as $r)
-                        @php
-                            $m = $r->subjects->pluck('name');
-                            if ($m->isEmpty() && $r->subject) {
-                                $m = collect([$r->subject->name]);
-                            }
-                        @endphp
-                        <tr>
-                            <td data-label="Guru">{{ $r->teacher?->nama ?? 'Guru dihapus' }}</td>
-                            <td data-label="Jenis">
-                                @if($r->isHomeroom())
-                                    <span class="badge text-bg-primary">Wali Kelas</span>
-                                @else
-                                    <span class="chip">Guru Mapel</span>
-                                @endif
-                            </td>
-                            <td data-label="Mata Pelajaran">
-                                @if($m->isNotEmpty())
-                                    <div class="d-flex flex-wrap gap-1">
-                                        @foreach($m as $nama)
-                                            <span class="chip">{{ $nama }}</span>
+                            @if($anak->isNotEmpty())
+                                <details>
+                                    <summary>Lihat daftar siswa</summary>
+                                    <ol class="pd-students">
+                                        @foreach($anak as $s)
+                                            <li>
+                                                <a href="{{ route('students.show', $s) }}">{{ $s->name }}</a>
+                                                <span class="pd-muted small">NIS {{ $s->nis }}</span>
+                                            </li>
                                         @endforeach
-                                    </div>
-                                @elseif($r->isHomeroom())
-                                    <span class="cell-muted">Semua mata pelajaran</span>
-                                @else
-                                    <span class="cell-muted">-</span>
-                                @endif
-                            </td>
-                            <td data-label="Aksi">
-                                <a href="{{ route('assignments.show', $r) }}" class="btn btn-secondary btn-sm">
-                                    <i class="bi bi-eye" aria-hidden="true"></i> Lihat
-                                </a>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
-</div>
+                                    </ol>
+                                </details>
+                            @endif
 
-{{-- MONITORING TERBARU --}}
-<div class="card data-card">
-    <div class="data-card-top">
-        <strong>Monitoring Terbaru oleh Guru Ini di Kelas {{ $namaKelas }}</strong>
-        <span class="badge text-bg-primary">{{ $totalMonitoring }} total</span>
-    </div>
+                            @foreach($k['penugasan'] as $p)
+                                @php
+                                    $jenis = $k['penugasan']->count() > 1
+                                        ? ($p->isHomeroom() ? ' (wali kelas)' : ' (mapel)')
+                                        : '';
+                                @endphp
 
-    @if($monitoringTerbaru->isEmpty())
-        <div class="empty-state">
-            <div class="empty-icon" aria-hidden="true"><i class="bi bi-clipboard2"></i></div>
-            <h3>Belum ada monitoring</h3>
-            <p>Guru ini belum membuat penilaian untuk siswa di kelas ini.</p>
-        </div>
-    @else
-        <div class="table-responsive">
-            <table class="table table-hover table-stack align-middle">
-                <thead>
-                    <tr>
-                        <th scope="col">Tanggal</th>
-                        <th scope="col">Siswa</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($monitoringTerbaru as $d)
-                        <tr>
-                            <td data-label="Tanggal">
-                                {{ $d->monitoring_date ? \Illuminate\Support\Carbon::parse($d->monitoring_date)->format('d/m/Y') : '-' }}
-                            </td>
-                            <td data-label="Siswa">{{ $d->student?->name ?? '-' }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
+                                <div class="pd-actions">
+                                    <a href="{{ route('assignments.edit', $p) }}" class="btn btn-primary">
+                                        <i class="bi bi-pencil-square" aria-hidden="true"></i> Ubah{{ $jenis }}
+                                    </a>
+
+                                    <form action="{{ route('assignments.destroy', $p) }}" method="POST"
+                                          data-confirm-delete
+                                          data-name="{{ $namaGuru }} — Kelas {{ $k['nama'] }}{{ $jenis }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-outline-danger">
+                                            <i class="bi bi-trash3" aria-hidden="true"></i> Hapus{{ $jenis }}
+                                        </button>
+                                    </form>
+                                </div>
+                            @endforeach
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        </section>
+    @endforeach
+
 </div>
 
 @include('partials.confirm-delete', [

@@ -75,22 +75,11 @@ class GuruController extends Controller
 
     public function show(Guru $guru): View
     {
+        // Jumlah monitoring & video tetap dihitung untuk statistik dan cek hapus
         $guru->load(['user', 'assignments.classroom', 'assignments.subjects', 'assignments.subject'])
              ->loadCount(['assignments', 'developments', 'videos']);
 
-        $latestDevelopments = $guru->developments()
-            ->with('student')
-            ->latest('monitoring_date')
-            ->latest('id')
-            ->limit(5)
-            ->get();
-
-        $latestVideos = $guru->videos()
-            ->latest('created_at')
-            ->limit(5)
-            ->get();
-
-        return view('gurus.show', compact('guru', 'latestDevelopments', 'latestVideos'));
+        return view('gurus.show', compact('guru'));
     }
 
     public function edit(Guru $guru): View

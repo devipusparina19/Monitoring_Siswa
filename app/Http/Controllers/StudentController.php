@@ -66,6 +66,7 @@ class StudentController extends Controller
     {
         $student->load(['classroom', 'parents.user']);
 
+        // Hanya jumlahnya yang dipakai, untuk kotak statistik
         $relasi = collect(['developments', 'videos'])
             ->filter(fn ($r) => method_exists($student, $r))
             ->all();
@@ -74,15 +75,7 @@ class StudentController extends Controller
             $student->loadCount($relasi);
         }
 
-        $latestDevelopments = method_exists($student, 'developments')
-            ? $student->developments()->latest('monitoring_date')->latest('id')->limit(5)->get()
-            : collect();
-
-        $latestVideos = method_exists($student, 'videos')
-            ? $student->videos()->latest('created_at')->limit(5)->get()
-            : collect();
-
-        return view('students.show', compact('student', 'latestDevelopments', 'latestVideos'));
+        return view('students.show', compact('student'));
     }
 
     /**
@@ -105,7 +98,7 @@ class StudentController extends Controller
         $data = $this->validated($request);
 
         DB::transaction(function () use ($data) {
-            $parentIds = $data['parent_ids'] ?? [];
+            $parentIds = $data['parent_ids'];
 
             unset($data['parent_ids']);
 
@@ -141,7 +134,7 @@ class StudentController extends Controller
         $data = $this->validated($request, $student);
 
         DB::transaction(function () use ($data, $student) {
-            $parentIds = $data['parent_ids'] ?? [];
+            $parentIds = $data['parent_ids'];
 
             unset($data['parent_ids']);
 
@@ -189,7 +182,7 @@ class StudentController extends Controller
     }
 
     /**
-     * Validasi data siswa dan relasi orang tua.
+     * Validasi data siswa dan relasi orang tua. Semua isian wajib.
      */
     private function validated(
         Request $request,
@@ -226,14 +219,15 @@ class StudentController extends Controller
             ],
 
             'birth_date' => [
-                'nullable',
+                'required',
                 'date',
                 'before:today',
             ],
 
             'parent_ids' => [
-                'nullable',
+                'required',
                 'array',
+                'min:1',
             ],
 
             'parent_ids.*' => [
@@ -242,7 +236,14 @@ class StudentController extends Controller
                 Rule::exists('orang_tuas', 'id'),
             ],
         ], [
+            'nis.required' => 'NIS wajib diisi.',
             'nis.unique' => 'NIS sudah dipakai siswa lain.',
+            'name.required' => 'Nama siswa wajib diisi.',
+            'classroom_id.required' => 'Kelas wajib dipilih.',
+            'gender.required' => 'Jenis kelamin wajib dipilih.',
+            'birth_date.required' => 'Tanggal lahir wajib diisi.',
+            'birth_date.before' => 'Tanggal lahir harus sebelum hari ini.',
+            'parent_ids.required' => 'Pilih minimal satu orang tua atau wali.',
             'parent_ids.*.exists' => 'Data orang tua yang dipilih tidak ditemukan.',
         ]);
     }

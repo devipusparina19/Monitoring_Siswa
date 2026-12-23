@@ -7,373 +7,214 @@
 @endsection
 
 @push('styles')
-    @include('partials.ui-extras')
+@include('partials.ui-extras')
+<style>
+    .mn-scroll { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x proximity; }
+    .mn-pick { flex: 0 0 auto; min-width: 132px; padding: 10px 14px; border: 1px solid var(--line, #e3e8ef); border-radius: 12px; background: #fff; color: var(--navy, #17335c); text-decoration: none; scroll-snap-align: start; }
+    .mn-pick small { display: block; opacity: .75; }
+    .mn-pick strong { display: block; }
+    .mn-pick.is-active { background: var(--navy, #17335c); border-color: var(--navy, #17335c); color: #fff; }
 
-    <style>
-        .class-head {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: .75rem;
-            padding: .75rem 1rem;
-            margin: 1.75rem 0 1rem;
-            border-left: 4px solid var(--bs-primary, #0d6efd);
-            border-radius: .75rem;
-            background: rgba(13, 110, 253, .06);
-        }
+    .mn-class { margin-bottom: 18px; overflow: hidden; border-left: 5px solid #0f766e; }
+    .mn-class.is-wali { border-left-color: #1d4ed8; }
+    .mn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 18px; }
+    .mn-head h3 { margin: 0 auto 0 0; font-size: 1.05rem; font-weight: 800; color: var(--navy, #17335c); }
+    .mn-tag { padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #d9f2ee; color: #0b5d56; }
+    .mn-tag.is-wali { background: #dbe7ff; color: #1e3a8a; }
 
-        .class-head:first-of-type { margin-top: 0; }
+    .mn-item { border-top: 1px solid var(--line, #e3e8ef); }
+    .mn-item summary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 20px; gap: 12px; align-items: center; padding: 12px 18px; cursor: pointer; list-style: none; }
+    .mn-item summary::-webkit-details-marker { display: none; }
+    .mn-item summary:hover, .mn-item[open] summary { background: #f5f8fd; }
+    .mn-item[open] summary .bi-chevron-down { transform: rotate(180deg); }
+    .mn-muted { color: var(--slate, #64748b); font-size: .84rem; }
+    .mn-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; padding: 16px 18px; overflow-wrap: anywhere; }
+    .mn-body p { margin: 2px 0 0; white-space: pre-line; }
+    .mn-wide { grid-column: 1 / -1; }
+    .mn-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-        .class-title {
-            display: flex;
-            align-items: center;
-            gap: .5rem;
-            margin: 0;
-            font-size: 1rem;
-            font-weight: 700;
-        }
+    .vid-player { position: relative; aspect-ratio: 16 / 9; max-width: 440px; border-radius: 12px; overflow: hidden; background: #0f172a; }
+    .vid-player img, .vid-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+    .vid-play { position: absolute; inset: 0; width: 100%; border: 0; background: rgba(15, 23, 42, .3); color: #fff; font-size: 3rem; cursor: pointer; }
 
-        .stu-name { font-weight: 700; }
-        .stu-name a { color: inherit; text-decoration: none; }
-        .stu-name a:hover { text-decoration: underline; }
-
-        .vid-player {
-            position: relative;
-            aspect-ratio: 16 / 9;
-            max-width: 480px;
-            border-radius: .75rem;
-            overflow: hidden;
-            background: #0f172a;
-        }
-
-        .vid-player img,
-        .vid-player iframe {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            border: 0;
-            object-fit: cover;
-        }
-
-        .vid-play {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            border: 0;
-            background: linear-gradient(to top, rgba(15, 23, 42, .5), rgba(15, 23, 42, .05));
-            color: #fff;
-            cursor: pointer;
-        }
-
-        .vid-play span {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 56px;
-            height: 56px;
-            border-radius: 50%;
-            background: rgba(220, 38, 38, .95);
-            font-size: 1.7rem;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
-        }
-
-        .tl-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: .5rem;
-            margin-top: 1rem;
-        }
-    </style>
+    @media (max-width: 767.98px) {
+        .mn-item summary { grid-template-columns: minmax(0, 1fr) 20px; gap: 4px 10px; }
+        .mn-item summary > span { grid-column: 1; }
+        .mn-item summary > i { grid-column: 2; grid-row: 1; }
+        .mn-body { grid-template-columns: 1fr; }
+    }
+</style>
 @endpush
 
 @section('content')
 
-@php
-    $tabs = [
-        'all'   => ['label' => 'Semua',        'icon' => 'bi-grid'],
-        'wali'  => ['label' => 'Wali Kelas',   'icon' => 'bi-person-badge'],
-        'mapel' => ['label' => 'Guru Mapel',   'icon' => 'bi-journal-bookmark'],
-    ];
-
-    // Kelompokkan catatan per kelas (urutan sudah per kelas dari controller)
-    $groups = $developments->getCollection()
-        ->groupBy(fn ($item) => $item->student?->classroom?->name ?? 'Tanpa kelas');
-
-    $guruId = auth()->user()->guru?->id;
-@endphp
-
-{{-- TAB --}}
+{{-- TAB PERAN --}}
 <nav class="switcher mb-3" aria-label="Cakupan monitoring">
-    @foreach($tabs as $key => $tab)
-        <a href="{{ route('developments.index', array_merge(request()->except(['scope', 'page']), ['scope' => $key])) }}"
-           class="switch-item {{ $scope === $key ? 'is-active' : '' }}"
-           @if($scope === $key) aria-current="page" @endif>
-            <i class="bi {{ $tab['icon'] }}" aria-hidden="true"></i>
-            {{ $tab['label'] }}
-            <span class="chip">{{ $stats[$key] ?? 0 }}</span>
+    @foreach(['all' => 'Semua', 'wali' => 'Wali Kelas', 'mapel' => 'Guru Mapel'] as $key => $label)
+        <a href="{{ route('developments.index', array_merge(request()->except(['scope', 'page', 'tanggal', 'classroom_id']), ['scope' => $key])) }}"
+           class="switch-item {{ $scope === $key ? 'is-active' : '' }}">
+            {{ $label }} <span class="chip">{{ $stats[$key] }}</span>
         </a>
     @endforeach
 </nav>
 
 {{-- FILTER --}}
-<form method="GET" action="{{ route('developments.index') }}" class="card mb-4">
+<form method="GET" action="{{ route('developments.index') }}" class="card mb-3">
     <div class="card-body">
         <input type="hidden" name="scope" value="{{ $scope }}">
-
-        <div class="row g-3 align-items-end">
-
-            <div class="col-12 col-md-4">
-                <label for="q" class="form-label">Cari siswa</label>
-                <input type="search" id="q" name="q" class="form-control"
-                       value="{{ request('q') }}" placeholder="Nama atau NIS">
+        <div class="row g-2">
+            <div class="col-12 col-lg-4">
+                <input type="search" name="q" class="form-control" value="{{ request('q') }}" placeholder="Cari nama atau NIS siswa" aria-label="Cari siswa">
             </div>
-
-            <div class="col-6 col-md-2">
-                <label for="classroom_id" class="form-label">Kelas</label>
-                <select id="classroom_id" name="classroom_id" class="form-select">
-                    <option value="">Semua</option>
-                    @foreach($classrooms as $classroom)
-                        <option value="{{ $classroom->id }}" @selected(request('classroom_id') == $classroom->id)>
-                            {{ $classroom->name }}
-                        </option>
-                    @endforeach
-                </select>
+            @foreach([
+                ['classroom_id', 'Semua kelas', $classrooms, 'name'],
+                ['subject_id', 'Semua mapel', $subjects, 'name'],
+                ['teacher_id', 'Semua guru', $teachers, 'nama'],
+            ] as [$field, $all, $options, $column])
+                <div class="col-12 col-sm-4 col-lg-2">
+                    <select name="{{ $field }}" class="form-select" aria-label="{{ $all }}">
+                        <option value="">{{ $all }}</option>
+                        @foreach($options as $option)
+                            <option value="{{ $option->id }}" @selected(request($field) == $option->id)>{{ $option->{$column} }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endforeach
+            <div class="col-12 col-lg-2">
+                <input type="date" name="date_from" class="form-control" value="{{ request('date_from') }}" aria-label="Sejak tanggal" title="Sejak tanggal">
             </div>
-
-            <div class="col-6 col-md-2">
-                <label for="subject_id" class="form-label">Mapel</label>
-                <select id="subject_id" name="subject_id" class="form-select">
-                    <option value="">Semua</option>
-                    @foreach($subjects as $subject)
-                        <option value="{{ $subject->id }}" @selected(request('subject_id') == $subject->id)>
-                            {{ $subject->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-6 col-md-2">
-                <label for="teacher_id" class="form-label">Guru</label>
-                <select id="teacher_id" name="teacher_id" class="form-select">
-                    <option value="">Semua</option>
-                    @foreach($teachers as $teacher)
-                        <option value="{{ $teacher->id }}" @selected(request('teacher_id') == $teacher->id)>
-                            {{ $teacher->nama }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-6 col-md-2">
-                <label for="date_from" class="form-label">Sejak</label>
-                <input type="date" id="date_from" name="date_from" class="form-control" value="{{ request('date_from') }}">
-            </div>
-
             <div class="col-12 d-flex flex-wrap gap-2">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-search" aria-hidden="true"></i> Terapkan
-                </button>
-
+                <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Terapkan</button>
                 <a href="{{ route('developments.index') }}" class="btn btn-secondary">Reset</a>
-
-                <a href="{{ route('developments.create') }}" class="btn btn-primary ms-md-auto">
-                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Input Monitoring
-                </a>
+                <a href="{{ route('developments.create') }}" class="btn btn-primary ms-sm-auto"><i class="bi bi-plus-lg"></i> Input Monitoring</a>
             </div>
-
         </div>
     </div>
 </form>
 
-@if($developments->isEmpty())
+@if($dates->isEmpty())
 
     <div class="card">
         <div class="empty-state">
-            <div class="empty-icon" aria-hidden="true"><i class="bi bi-clipboard-x"></i></div>
             <h3>Belum ada catatan monitoring</h3>
-            <p>Catatan yang sesuai filter akan muncul di sini.</p>
-
-            <a href="{{ route('developments.create') }}" class="btn btn-primary">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i> Input Monitoring
-            </a>
+            <p>Ubah filter atau tambahkan catatan baru.</p>
         </div>
     </div>
 
 @else
 
-    <p class="text-muted small mb-3">
-        Menampilkan {{ $developments->firstItem() }}-{{ $developments->lastItem() }}
-        dari {{ $developments->total() }} catatan
+    {{-- TOMBOL TANGGAL --}}
+    <nav class="mn-scroll" aria-label="Pilih tanggal monitoring">
+        @foreach($dates as $date)
+            @php $day = \Illuminate\Support\Carbon::parse($date->tgl)->locale('id'); @endphp
+            <a href="{{ request()->fullUrlWithQuery(['tanggal' => $date->tgl]) }}"
+               class="mn-pick {{ $date->tgl === $selectedDate ? 'is-active' : '' }}"
+               @if($date->tgl === $selectedDate) aria-current="date" @endif>
+                <small>{{ $day->translatedFormat('l') }}</small>
+                <strong>{{ $day->translatedFormat('d M Y') }}</strong>
+                <small>{{ $date->total }} catatan</small>
+            </a>
+        @endforeach
+    </nav>
+
+    <div class="mb-3">{{ $dates->links() }}</div>
+
+    <p class="mn-muted">
+        {{ \Illuminate\Support\Carbon::parse($selectedDate)->locale('id')->translatedFormat('l, d F Y') }}.
+        Klik nama siswa untuk melihat isinya.
     </p>
 
-    @foreach($groups as $className => $items)
+    @foreach($groups as $classroomId => $items)
+        @php $info = $kelasInfo->get($classroomId); @endphp
 
-        @php
-            $info = $kelasInfo->first(fn ($v, $k) => (int) $k === (int) ($items->first()->student?->classroom_id));
-        @endphp
-
-        {{-- KEPALA KELAS --}}
-        <div class="class-head">
-            <h3 class="class-title">
-                <i class="bi bi-building" aria-hidden="true"></i>
-                Kelas {{ $className }}
-            </h3>
-
-            <div class="chip-list m-0">
+        <section class="card mn-class {{ $info && $info['wali'] ? 'is-wali' : '' }}">
+            <div class="mn-head">
+                <h3>Kelas {{ $items->first()->student->classroom?->name ?? '-' }}</h3>
                 @if($info && $info['wali'])
-                    <span class="chip"><i class="bi bi-person-badge" aria-hidden="true"></i> Wali Kelas</span>
+                    <span class="mn-tag is-wali">Anda wali kelas</span>
                 @endif
-
-                @if($info && ! empty($info['mapel']))
-                    <span class="chip">Mapel: {{ implode(', ', $info['mapel']) }}</span>
+                @if($info && $info['mapel'])
+                    <span class="mn-tag">Anda mengajar: {{ implode(', ', $info['mapel']) }}</span>
                 @endif
-
-                <span class="chip">{{ $items->count() }} catatan</span>
+                <span class="mn-muted">{{ $items->count() }} catatan</span>
             </div>
-        </div>
 
-        {{-- TIMELINE --}}
-        <ol class="timeline">
             @foreach($items as $item)
+                @php $youtubeId = $item->video?->youtube_id ?? \App\Models\Video::extractYoutubeId($item->video_url); @endphp
 
-                @php
-                    $youtubeId = $item->video?->youtube_id
-                        ?? \App\Models\Video::extractYoutubeId($item->video_url);
-                @endphp
+                <details class="mn-item">
+                    <summary>
+                        <span><strong>{{ $item->student->name }}</strong> <span class="mn-muted">NIS {{ $item->student->nis }}</span></span>
+                        <span><span class="badge text-bg-primary">{{ $item->subject }}</span>
+                            @if($youtubeId) <i class="bi bi-youtube text-danger" title="Ada video"></i> @endif
+                        </span>
+                        <span class="mn-muted">oleh {{ $item->teacher?->nama ?? 'Guru' }}</span>
+                        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </summary>
 
-                <li class="tl-item">
-
-                    <span class="tl-dot" aria-hidden="true"></span>
-
-                    <article class="tl-card">
-
-                        <div class="tl-head">
-                            <div>
-                                <div class="tl-date">{{ $item->monitoring_date->locale('id')->translatedFormat('d F Y') }}</div>
-                                <div class="tl-by">oleh {{ $item->teacher?->nama ?? 'Guru' }}</div>
-                            </div>
-
-                            <span class="badge text-bg-primary">{{ $item->subject }}</span>
-                        </div>
-
-                        <div class="chip-list mb-3">
-                            <span class="chip stu-name">
-                                <i class="bi bi-person" aria-hidden="true"></i>
-                                <a href="{{ route('teacher.students.show', $item->student) }}">{{ $item->student?->name }}</a>
-                            </span>
-
-                            <span class="chip">
-                                <i class="bi bi-hash" aria-hidden="true"></i> NIS {{ $item->student?->nis }}
-                            </span>
-
-                            @if($youtubeId)
-                                <span class="chip is-primary">
-                                    <i class="bi bi-youtube" aria-hidden="true"></i> Ada video
-                                </span>
+                    <div class="mn-body">
+                        @foreach([
+                            'Kemampuan yang diamati' => $item->ability,
+                            'Perkembangan' => $item->development,
+                            'Catatan' => $item->note,
+                            'Saran belajar' => $item->suggestion,
+                        ] as $label => $text)
+                            @if($text)
+                                <div><strong class="mn-muted">{{ $label }}</strong><p>{{ $text }}</p></div>
                             @endif
-                        </div>
-
-                        <span class="tl-label">Kemampuan yang diamati</span>
-                        <p class="tl-text">{{ $item->ability }}</p>
-
-                        <span class="tl-label">Perkembangan</span>
-                        <p class="tl-text">{{ $item->development }}</p>
-
-                        @if($item->note)
-                            <div class="tl-note">
-                                <span class="tl-label">Catatan</span>
-                                <p class="tl-text">{{ $item->note }}</p>
-                            </div>
-                        @endif
-
-                        @if($item->suggestion)
-                            <div class="tl-tip">
-                                <span class="tl-label">Saran belajar</span>
-                                <p class="tl-text">{{ $item->suggestion }}</p>
-                            </div>
-                        @endif
+                        @endforeach
 
                         @if($youtubeId)
-                            <span class="tl-label mt-3">Video rekomendasi belajar</span>
-
-                            <div class="vid-player" data-video-id="{{ $youtubeId }}" data-title="Video {{ $item->subject }}">
-                                <img src="https://i.ytimg.com/vi/{{ $youtubeId }}/hqdefault.jpg"
-                                     alt="Thumbnail video {{ $item->subject }}" loading="lazy">
-
-                                <button type="button" class="vid-play" aria-label="Putar video">
-                                    <span><i class="bi bi-play-fill" aria-hidden="true"></i></span>
-                                </button>
+                            <div class="mn-wide">
+                                <div class="vid-player" data-video-id="{{ $youtubeId }}">
+                                    <img src="https://i.ytimg.com/vi/{{ $youtubeId }}/hqdefault.jpg" alt="Video {{ $item->subject }}" loading="lazy">
+                                    <button type="button" class="vid-play" aria-label="Putar video"><i class="bi bi-play-circle-fill"></i></button>
+                                </div>
+                                <a href="https://www.youtube.com/watch?v={{ $youtubeId }}" target="_blank" rel="noopener noreferrer" class="small">Buka di YouTube</a>
                             </div>
-
-                            <a href="https://www.youtube.com/watch?v={{ $youtubeId }}"
-                               target="_blank" rel="noopener noreferrer" class="small d-inline-block mt-2">
-                                Buka di YouTube <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                            </a>
                         @endif
 
-                        {{-- AKSI --}}
-                        <div class="tl-actions">
-                            <a href="{{ route('developments.show', $item) }}" class="btn btn-secondary btn-sm">
-                                <i class="bi bi-eye" aria-hidden="true"></i> Detail
-                            </a>
-
+                        <div class="mn-wide mn-actions">
+                            <a href="{{ route('teacher.students.show', $item->student) }}" class="btn btn-secondary btn-sm">Profil siswa</a>
+                            <a href="{{ route('developments.show', $item) }}" class="btn btn-secondary btn-sm">Detail</a>
                             @can('update', $item)
-                                <a href="{{ route('developments.edit', $item) }}" class="btn btn-secondary btn-sm">
-                                    <i class="bi bi-pencil-square" aria-hidden="true"></i> Edit
-                                </a>
+                                <a href="{{ route('developments.edit', $item) }}" class="btn btn-secondary btn-sm">Edit</a>
                             @endcan
-
                             @can('delete', $item)
                                 <form method="POST" action="{{ route('developments.destroy', $item) }}"
-                                      onsubmit="return confirm('Hapus catatan monitoring {{ $item->student?->name }} ({{ $item->subject }})?\n\nVideo rekomendasi dan catatan ini juga akan hilang dari halaman orang tua.');">
+                                      onsubmit="return confirm('Hapus catatan ini? Video rekomendasinya juga ikut terhapus.');">
                                     @csrf
                                     @method('DELETE')
-
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">
-                                        <i class="bi bi-trash" aria-hidden="true"></i> Hapus
-                                    </button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Hapus</button>
                                 </form>
                             @endcan
                         </div>
-
-                    </article>
-
-                </li>
-
+                    </div>
+                </details>
             @endforeach
-        </ol>
-
+        </section>
     @endforeach
-
-    <div class="mt-4">
-        {{ $developments->links() }}
-    </div>
 
 @endif
 
+@endsection
+
+@push('scripts')
 <script>
-    // Klik thumbnail untuk memutar video di tempat
     document.querySelectorAll('.vid-player').forEach(function (box) {
-        var button = box.querySelector('.vid-play');
-        if (!button) return;
-
-        button.addEventListener('click', function () {
-            var iframe = document.createElement('iframe');
-            iframe.src = 'https://www.youtube.com/embed/' + box.dataset.videoId + '?autoplay=1&rel=0';
-            iframe.title = box.dataset.title;
-            iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-            iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-            iframe.allowFullscreen = true;
-
-            box.innerHTML = '';
-            box.appendChild(iframe);
+        box.querySelector('.vid-play').addEventListener('click', function () {
+            const frame = document.createElement('iframe');
+            frame.src = 'https://www.youtube.com/embed/' + box.dataset.videoId + '?autoplay=1&rel=0';
+            frame.title = 'Video belajar';
+            frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+            frame.referrerPolicy = 'strict-origin-when-cross-origin';
+            frame.allowFullscreen = true;
+            box.replaceChildren(frame);
         });
     });
-</script>
 
-@endsection
+    // Tombol tanggal yang aktif selalu terlihat di layar HP
+    const active = document.querySelector('.mn-pick.is-active');
+    if (active) active.parentElement.scrollLeft = active.offsetLeft - active.parentElement.offsetLeft;
+</script>
+@endpush

@@ -171,7 +171,7 @@ class OrangTuaController extends Controller
                 Rule::unique('orang_tuas', 'user_id')->ignore($orangTua?->id),
             ],
             'nama' => ['required', 'string', 'max:255'],
-            'nomor_kontak' => ['nullable', 'string', 'max:20'],
+            'nomor_kontak' => ['required', 'string', 'max:20'],
         ];
     }
 
@@ -181,13 +181,15 @@ class OrangTuaController extends Controller
             'user_id.required' => 'Akun login orang tua wajib dipilih.',
             'user_id.unique' => 'Akun tersebut sudah terhubung dengan orang tua lain.',
             'nama.required' => 'Nama orang tua wajib diisi.',
+            'nomor_kontak.required' => 'Nomor kontak wajib diisi.',
+            'nomor_kontak.max' => 'Nomor kontak maksimal 20 karakter.',
         ];
     }
 
     private function normalize(array $data): array
     {
         $data['nama'] = trim($data['nama']);
-        $data['nomor_kontak'] = ($data['nomor_kontak'] ?? null) ?: null;
+        $data['nomor_kontak'] = trim($data['nomor_kontak']);
 
         return $data;
     }

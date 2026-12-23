@@ -61,6 +61,10 @@
             border-top: 1px dashed var(--line, #d5dde8);
         }
 
+        /* Penanda wajib */
+        .sf-req { color: #d32f2f; font-weight: 800; margin-left: 2px; }
+        .sf-legend { margin: 0 0 18px; font-size: .84rem; color: var(--muted, #718096); }
+
         .sf-card .form-control,
         .sf-card .form-select { min-height: 46px; border-radius: 12px; }
 
@@ -350,6 +354,10 @@
                     @method('PUT')
                 @endif
 
+                <p class="sf-legend">
+                    Semua isian bertanda <span class="sf-req" aria-hidden="true">*</span><span class="visually-hidden">bintang</span> wajib diisi.
+                </p>
+
                 {{-- LANGKAH 1: DATA SISWA --}}
                 <div class="sf-section">
 
@@ -364,7 +372,7 @@
                     <div class="row g-3">
 
                         <div class="col-12 col-md-6">
-                            <label class="form-label" for="nis">NIS</label>
+                            <label class="form-label" for="nis">NIS<span class="sf-req" aria-hidden="true">*</span></label>
                             <input
                                 id="nis"
                                 name="nis"
@@ -381,7 +389,7 @@
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label class="form-label" for="name">Nama Siswa</label>
+                            <label class="form-label" for="name">Nama Siswa<span class="sf-req" aria-hidden="true">*</span></label>
                             <input
                                 id="name"
                                 name="name"
@@ -397,7 +405,7 @@
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label class="form-label" for="classroom_id">Kelas</label>
+                            <label class="form-label" for="classroom_id">Kelas<span class="sf-req" aria-hidden="true">*</span></label>
                             <select
                                 id="classroom_id"
                                 name="classroom_id"
@@ -428,7 +436,7 @@
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label class="form-label" for="gender">Jenis Kelamin</label>
+                            <label class="form-label" for="gender">Jenis Kelamin<span class="sf-req" aria-hidden="true">*</span></label>
                             <select
                                 id="gender"
                                 name="gender"
@@ -446,14 +454,15 @@
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label class="form-label" for="birth_date">Tanggal Lahir</label>
+                            <label class="form-label" for="birth_date">Tanggal Lahir<span class="sf-req" aria-hidden="true">*</span></label>
                             <input
                                 id="birth_date"
                                 type="date"
                                 name="birth_date"
                                 class="form-control @error('birth_date') is-invalid @enderror"
-                                value="{{ old('birth_date', optional($student->birth_date)->format('Y-m-d')) }}"
+                                value="{{ old('birth_date', $student->birth_date ? \Carbon\Carbon::parse($student->birth_date)->format('Y-m-d') : '') }}"
                                 max="{{ now()->subDay()->format('Y-m-d') }}"
+                                required
                             >
                             @error('birth_date')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -470,15 +479,16 @@
                     <div class="sf-step">
                         <div class="sf-step-no">2</div>
                         <h3>
-                            Orang Tua / Wali
-                            <small>Cari lalu klik untuk memilih. Boleh lebih dari satu.</small>
+                            Orang Tua / Wali<span class="sf-req" aria-hidden="true">*</span>
+                            <small>Wajib pilih minimal satu. Cari lalu klik untuk memilih.</small>
                         </h3>
                     </div>
 
                     @if($parents->isEmpty())
 
                         <div class="pp-empty">
-                            Belum ada data orang tua. Tambahkan terlebih dahulu melalui menu Data Orang Tua.
+                            Belum ada data orang tua. Tambahkan terlebih dahulu melalui menu Data Orang Tua,
+                            karena siswa tidak bisa disimpan tanpa orang tua atau wali.
                         </div>
 
                     @else
@@ -506,15 +516,15 @@
 
                         <div class="pp-note" id="ppNote"></div>
 
-                        @error('parent_ids')
-                            <div class="text-danger small mt-2">{{ $message }}</div>
-                        @enderror
-
-                        @error('parent_ids.*')
-                            <div class="text-danger small mt-2">{{ $message }}</div>
-                        @enderror
-
                     @endif
+
+                    @error('parent_ids')
+                        <div class="text-danger small mt-2">{{ $message }}</div>
+                    @enderror
+
+                    @error('parent_ids.*')
+                        <div class="text-danger small mt-2">{{ $message }}</div>
+                    @enderror
 
                 </div>
 

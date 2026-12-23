@@ -15,14 +15,15 @@
         ? Carbon::parse($d)->timezone('Asia/Makassar')->locale('id')->translatedFormat('d F Y, H:i') . ' WITA'
         : '-';
 
-    $fmtTanggal = fn ($d) => $d
-        ? Carbon::parse($d)->locale('id')->translatedFormat('d M Y')
-        : '-';
-
     $lahir = $student->birth_date ? Carbon::parse($student->birth_date) : null;
     $umur  = $lahir ? $lahir->age : null;
 
     $laki = $student->gender === 'L';
+    $jk   = match ($student->gender) {
+        'L'     => 'Laki-laki',
+        'P'     => 'Perempuan',
+        default => '-',
+    };
 
     $jmlMonitoring = $student->developments_count ?? 0;
     $jmlVideo      = $student->videos_count ?? 0;
@@ -35,15 +36,16 @@
         return strlen($d) >= 10 ? $d : null;
     };
 
-    // Checklist kelengkapan data siswa
+    // Checklist kelengkapan: semua data siswa wajib diisi
     $cek = [
-        ['label' => 'Terdaftar di sebuah kelas',      'ok' => (bool) $student->classroom],
-        ['label' => 'Tanggal lahir terisi',           'ok' => (bool) $lahir],
+        ['label' => 'NIS terisi',                      'ok' => filled($student->nis)],
+        ['label' => 'Nama siswa terisi',               'ok' => filled($student->name)],
+        ['label' => 'Terdaftar di sebuah kelas',       'ok' => (bool) $student->classroom],
+        ['label' => 'Jenis kelamin terisi',            'ok' => filled($student->gender)],
+        ['label' => 'Tanggal lahir terisi',            'ok' => (bool) $lahir],
         ['label' => 'Terhubung dengan orang tua/wali', 'ok' => $student->parents->isNotEmpty()],
-        ['label' => 'Orang tua memiliki nomor WhatsApp', 'ok' => $student->parents->contains(fn ($p) => filled($p->nomor_kontak))],
     ];
-    $persen   = (int) round(collect($cek)->where('ok', true)->count() / count($cek) * 100);
-    $kelasBar = $persen >= 100 ? 'ss-bar--full' : ($persen >= 50 ? 'ss-bar--mid' : 'ss-bar--low');
+    $kurang = collect($cek)->where('ok', false)->count();
 @endphp
 
 @push('styles')
@@ -134,31 +136,17 @@
             text-align: left;
         }
 
+        /* ===== Kelengkapan ===== */
         .ss-complete { padding: 20px 22px; margin-top: 18px; }
 
-        .ss-complete-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            margin-bottom: 8px;
+        .ss-complete-title {
+            margin: 0 0 10px;
+            font-size: 1.02rem;
             font-weight: 800;
             color: var(--navy, #17335c);
         }
 
-        .ss-complete-top span:last-child { font-size: 1.3rem; }
-
-        .ss-bar {
-            height: 9px;
-            border-radius: 999px;
-            background: #e8edf4;
-            overflow: hidden;
-            margin-bottom: 14px;
-        }
-
-        .ss-bar > span { display: block; height: 100%; border-radius: 999px; }
-        .ss-bar--full > span { background: #1b9a5f; }
-        .ss-bar--mid  > span { background: #e0a100; }
-        .ss-bar--low  > span { background: #d9534f; }
+        .ss-complete .ss-badge { margin-bottom: 14px; }
 
         .ss-check { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 
@@ -174,6 +162,8 @@
         .ss-check .ok  i { color: #1b9a5f; }
         .ss-check .bad i { color: #c4c9d2; }
         .ss-check .bad    { color: var(--muted, #718096); }
+
+        .ss-req { color: #d32f2f; font-weight: 800; margin-left: 2px; }
 
         .ss-main { display: grid; gap: 18px; min-width: 0; }
 
@@ -317,7 +307,7 @@
 @section('content')
 
 <div class="page-head">
-    <p>Informasi lengkap siswa, orang tua atau wali, dan riwayat perkembangannya.</p>
+    <p>Informasi lengkap siswa dan orang tua atau wali.</p>
 
     <div class="page-actions">
         <a href="{{ route('students.index') }}" class="btn btn-secondary">
@@ -359,10 +349,12 @@
                         <span class="ss-badge ss-badge--warn">Belum ada kelas</span>
                     @endif
 
-                    <span class="ss-badge {{ $laki ? 'ss-badge--sky' : 'ss-badge--pink' }}">
-                        <i class="bi {{ $laki ? 'bi-gender-male' : 'bi-gender-female' }}" aria-hidden="true"></i>
-                        {{ $laki ? 'Laki-laki' : 'Perempuan' }}
-                    </span>
+                    @if($student->gender)
+                        <span class="ss-badge {{ $laki ? 'ss-badge--sky' : 'ss-badge--pink' }}">
+                            <i class="bi {{ $laki ? 'bi-gender-male' : 'bi-gender-female' }}" aria-hidden="true"></i>
+                            {{ $jk }}
+                        </span>
+                    @endif
                 </div>
 
                 <div class="ss-side-actions">
@@ -376,13 +368,13 @@
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-outline-danger">
-                            <i class="bi bi-archive" aria-hidden="true"></i>
-                            Arsipkan Siswa
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                            Hapus Siswa
                         </button>
                     </form>
 
                     <p class="ss-note">
-                        Diarsipkan bukan dihapus: riwayat monitoring dan video tetap tersimpan.
+                        Dihapus permanen: riwayat monitoring dan video ikut terhapus.
                     </p>
                 </div>
             </div>
@@ -390,24 +382,35 @@
 
         {{-- Kelengkapan data --}}
         <div class="card ss-complete">
-            <div class="ss-complete-top">
-                <span>Kelengkapan Data</span>
-                <span>{{ $persen }}%</span>
-            </div>
+            <h2 class="ss-complete-title">Kelengkapan Data</h2>
 
-            <div class="ss-bar {{ $kelasBar }}" role="progressbar"
-                 aria-valuenow="{{ $persen }}" aria-valuemin="0" aria-valuemax="100">
-                <span style="width: {{ $persen }}%"></span>
-            </div>
+            @if($kurang === 0)
+                <span class="ss-badge ss-badge--ok">
+                    <i class="bi bi-check-circle" aria-hidden="true"></i>
+                    Data wajib sudah lengkap
+                </span>
+            @else
+                <span class="ss-badge ss-badge--warn">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    {{ $kurang }} data wajib belum lengkap
+                </span>
+            @endif
 
             <ul class="ss-check">
                 @foreach($cek as $c)
                     <li class="{{ $c['ok'] ? 'ok' : 'bad' }}">
                         <i class="bi {{ $c['ok'] ? 'bi-check-circle-fill' : 'bi-circle' }}" aria-hidden="true"></i>
-                        {{ $c['label'] }}
+                        <span>
+                            {{ $c['label'] }}<span class="ss-req" aria-hidden="true">*</span>
+                            <span class="visually-hidden">{{ $c['ok'] ? ': sudah' : ': belum' }}</span>
+                        </span>
                     </li>
                 @endforeach
             </ul>
+
+            <p class="ss-note mt-3">
+                <span class="ss-req" aria-hidden="true">*</span> Wajib diisi
+            </p>
         </div>
     </aside>
 
@@ -461,7 +464,7 @@
                 </div>
                 <div>
                     <dt>Jenis Kelamin</dt>
-                    <dd>{{ $laki ? 'Laki-laki' : 'Perempuan' }}</dd>
+                    <dd>{{ $jk }}</dd>
                 </div>
                 <div>
                     <dt>Tanggal Lahir</dt>
@@ -537,75 +540,15 @@
             @endif
         </section>
 
-        {{-- Monitoring terbaru --}}
-        <section class="card ss-card" aria-labelledby="t-monitor">
-            <h2 class="ss-card-title" id="t-monitor">
-                <i class="bi bi-clipboard-data" aria-hidden="true"></i>
-                Monitoring Terbaru
-                <span class="count">{{ $jmlMonitoring }} total</span>
-            </h2>
-
-            @if($latestDevelopments->isEmpty())
-                <div class="ss-empty">Belum ada catatan monitoring untuk siswa ini.</div>
-            @else
-                <ul class="ss-list">
-                    @foreach($latestDevelopments as $d)
-                        <li class="ss-row">
-                            <div class="ss-row-main">
-                                <div class="ss-row-title">{{ $d->subject ?: 'Mata pelajaran tidak dicatat' }}</div>
-                                <div class="ss-row-sub">Dicatat {{ $fmt($d->created_at) }}</div>
-                            </div>
-
-                            <span class="ss-badge ss-badge--info">
-                                <i class="bi bi-calendar3" aria-hidden="true"></i>
-                                {{ $fmtTanggal($d->monitoring_date) }}
-                            </span>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </section>
-
-        {{-- Video terbaru --}}
-        <section class="card ss-card" aria-labelledby="t-video">
-            <h2 class="ss-card-title" id="t-video">
-                <i class="bi bi-play-btn" aria-hidden="true"></i>
-                Video Belajar Terbaru
-                <span class="count">{{ $jmlVideo }} total</span>
-            </h2>
-
-            @if($latestVideos->isEmpty())
-                <div class="ss-empty">Belum ada video yang direkomendasikan untuk siswa ini.</div>
-            @else
-                <ul class="ss-list">
-                    @foreach($latestVideos as $v)
-                        <li class="ss-row">
-                            <div class="ss-row-main">
-                                <div class="ss-row-title">{{ $v->title ?? $v->judul ?? 'Video pembelajaran' }}</div>
-                                <div class="ss-row-sub">Ditambahkan {{ $fmt($v->created_at) }}</div>
-                            </div>
-
-                            @if(! empty($v->url))
-                                <a href="{{ $v->url }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
-                                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                                    Buka
-                                </a>
-                            @endif
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </section>
-
     </div>
 </div>
 
 @include('partials.confirm-delete', [
     'noun' => 'siswa',
-    'title' => 'Arsipkan siswa ini?',
-    'verb' => 'diarsipkan',
-    'confirmLabel' => 'Ya, arsipkan',
-    'note' => 'Riwayat monitoring dan video siswa tetap tersimpan.',
+    'title' => 'Hapus siswa ini?',
+    'verb' => 'dihapus permanen',
+    'confirmLabel' => 'Ya, hapus',
+    'note' => 'Riwayat monitoring dan video siswa ikut terhapus dan tidak bisa dikembalikan.',
 ])
 
 @endsection

@@ -25,19 +25,17 @@
         ? Carbon::parse($d)->timezone('Asia/Makassar')->locale('id')->translatedFormat('d F Y, H:i') . ' WITA'
         : '-';
 
-    $fmtTanggal = fn ($d) => $d
-        ? Carbon::parse($d)->locale('id')->translatedFormat('d M Y')
-        : '-';
-
-    // Checklist kelengkapan data
+    // Checklist kelengkapan data: hanya NIP yang opsional
     $cek = [
-        ['label' => 'Terhubung dengan akun login', 'ok' => (bool) $user],
-        ['label' => 'NIP terisi',                   'ok' => filled($guru->nip)],
-        ['label' => 'Nomor kontak terisi',          'ok' => filled($guru->nomor_kontak)],
-        ['label' => 'Memiliki penugasan kelas',     'ok' => $guru->assignments_count > 0],
+        ['label' => 'Terhubung dengan akun login', 'ok' => (bool) $user,                  'wajib' => true],
+        ['label' => 'Nama lengkap terisi',         'ok' => filled($guru->nama),           'wajib' => true],
+        ['label' => 'Nomor kontak terisi',         'ok' => filled($guru->nomor_kontak),   'wajib' => true],
+        ['label' => 'Memiliki penugasan kelas',    'ok' => $guru->assignments_count > 0,  'wajib' => true],
+        ['label' => 'NIP terisi',                  'ok' => filled($guru->nip),            'wajib' => false],
     ];
-    $persen    = (int) round(collect($cek)->where('ok', true)->count() / count($cek) * 100);
-    $kelasBar  = $persen >= 100 ? 'gs-bar--full' : ($persen >= 50 ? 'gs-bar--mid' : 'gs-bar--low');
+
+    // Hanya data wajib yang menentukan lengkap atau belum
+    $kurang = collect($cek)->where('wajib', true)->where('ok', false)->count();
 @endphp
 
 @push('styles')
@@ -139,29 +137,14 @@
     /* ===== Kelengkapan ===== */
     .gs-complete { padding: 20px 22px; margin-top: 18px; }
 
-    .gs-complete-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        margin-bottom: 8px;
+    .gs-complete-title {
+        margin: 0 0 10px;
+        font-size: 1.02rem;
         font-weight: 800;
         color: var(--navy, #17335c);
     }
 
-    .gs-complete-top span:last-child { font-size: 1.3rem; }
-
-    .gs-bar {
-        height: 9px;
-        border-radius: 999px;
-        background: #e8edf4;
-        overflow: hidden;
-        margin-bottom: 14px;
-    }
-
-    .gs-bar > span { display: block; height: 100%; border-radius: 999px; }
-    .gs-bar--full > span { background: #1b9a5f; }
-    .gs-bar--mid  > span { background: #e0a100; }
-    .gs-bar--low  > span { background: #d9534f; }
+    .gs-complete .gs-badge { margin-bottom: 14px; }
 
     .gs-check { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 
@@ -178,6 +161,13 @@
     .gs-check .ok  i { color: #1b9a5f; }
     .gs-check .bad i { color: #c4c9d2; }
     .gs-check .bad    { color: var(--muted, #718096); }
+
+    .gs-req { color: #d32f2f; font-weight: 800; margin-left: 2px; }
+
+    .gs-optional {
+        font-size: .78rem;
+        color: var(--muted, #718096);
+    }
 
     /* ===== Konten kanan ===== */
     .gs-main { display: grid; gap: 18px; min-width: 0; }
@@ -331,7 +321,7 @@
 @section('content')
 
 <div class="page-head">
-    <p>Informasi lengkap guru, akun login, penugasan, dan aktivitasnya.</p>
+    <p>Informasi lengkap guru, akun login, dan penugasan.</p>
 
     <div class="page-actions">
         <a href="{{ route('gurus.index') }}" class="btn btn-secondary">
@@ -428,24 +418,41 @@
 
         {{-- Kelengkapan data --}}
         <div class="card gs-complete">
-            <div class="gs-complete-top">
-                <span>Kelengkapan Data</span>
-                <span>{{ $persen }}%</span>
-            </div>
+            <h2 class="gs-complete-title">Kelengkapan Data</h2>
 
-            <div class="gs-bar {{ $kelasBar }}" role="progressbar"
-                 aria-valuenow="{{ $persen }}" aria-valuemin="0" aria-valuemax="100">
-                <span style="width: {{ $persen }}%"></span>
-            </div>
+            @if($kurang === 0)
+                <span class="gs-badge gs-badge--ok">
+                    <i class="bi bi-check-circle" aria-hidden="true"></i>
+                    Data wajib sudah lengkap
+                </span>
+            @else
+                <span class="gs-badge gs-badge--warn">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    {{ $kurang }} data wajib belum lengkap
+                </span>
+            @endif
 
             <ul class="gs-check">
                 @foreach($cek as $c)
                     <li class="{{ $c['ok'] ? 'ok' : 'bad' }}">
                         <i class="bi {{ $c['ok'] ? 'bi-check-circle-fill' : 'bi-circle' }}" aria-hidden="true"></i>
-                        {{ $c['label'] }}
+                        <span>
+                            {{ $c['label'] }}
+                            @if($c['wajib'])
+                                <span class="gs-req" aria-hidden="true">*</span>
+                                <span class="visually-hidden">(wajib)</span>
+                            @else
+                                <span class="gs-optional">(opsional)</span>
+                            @endif
+                            <span class="visually-hidden">{{ $c['ok'] ? ': sudah' : ': belum' }}</span>
+                        </span>
                     </li>
                 @endforeach
             </ul>
+
+            <p class="gs-note">
+                <span class="gs-req" aria-hidden="true">*</span> Wajib diisi
+            </p>
         </div>
     </aside>
 
@@ -486,15 +493,15 @@
 
             <dl class="gs-info">
                 <div>
-                    <dt>Nama Lengkap</dt>
+                    <dt>Nama Lengkap <span class="gs-req" title="Wajib diisi">*</span></dt>
                     <dd>{{ $guru->nama }}</dd>
                 </div>
                 <div>
-                    <dt>NIP</dt>
+                    <dt>NIP <span class="gs-optional">(opsional)</span></dt>
                     <dd>{{ $guru->nip ?: '-' }}</dd>
                 </div>
                 <div>
-                    <dt>Nomor Kontak</dt>
+                    <dt>Nomor Kontak <span class="gs-req" title="Wajib diisi">*</span></dt>
                     <dd>{{ $guru->nomor_kontak ?: '-' }}</dd>
                 </div>
                 <div>
@@ -518,7 +525,7 @@
             @if($user)
                 <dl class="gs-info">
                     <div>
-                        <dt>Email</dt>
+                        <dt>Email <span class="gs-req" title="Wajib diisi">*</span></dt>
                         <dd>{{ $user->email }}</dd>
                     </div>
                     <div>
@@ -574,75 +581,6 @@
                             <span class="gs-badge {{ $wali ? 'gs-badge--ok' : 'gs-badge--info' }}">
                                 {{ $wali ? 'Wali Kelas' : 'Guru Mapel' }}
                             </span>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </section>
-
-        {{-- Monitoring terbaru --}}
-        <section class="card gs-card" aria-labelledby="t-monitor">
-            <h2 class="gs-card-title" id="t-monitor">
-                <i class="bi bi-clipboard-data" aria-hidden="true"></i>
-                Monitoring Terbaru
-                <span class="count">{{ $guru->developments_count }} total</span>
-            </h2>
-
-            @if($latestDevelopments->isEmpty())
-                <div class="gs-empty">Belum ada monitoring yang dibuat guru ini.</div>
-            @else
-                <ul class="gs-list">
-                    @foreach($latestDevelopments as $d)
-                        <li class="gs-row">
-                            <div class="gs-row-main">
-                                <div class="gs-row-title">
-                                    {{ $d->student?->name ?? $d->student?->nama ?? 'Siswa' }}
-                                </div>
-                                <div class="gs-row-sub">
-                                    {{ $d->subject ?: 'Mata pelajaran tidak dicatat' }}
-                                </div>
-                            </div>
-
-                            <span class="gs-badge gs-badge--info">
-                                <i class="bi bi-calendar3" aria-hidden="true"></i>
-                                {{ $fmtTanggal($d->monitoring_date) }}
-                            </span>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </section>
-
-        {{-- Video terbaru --}}
-        <section class="card gs-card" aria-labelledby="t-video">
-            <h2 class="gs-card-title" id="t-video">
-                <i class="bi bi-play-btn" aria-hidden="true"></i>
-                Video Terbaru
-                <span class="count">{{ $guru->videos_count }} total</span>
-            </h2>
-
-            @if($latestVideos->isEmpty())
-                <div class="gs-empty">Belum ada video yang direkomendasikan guru ini.</div>
-            @else
-                <ul class="gs-list">
-                    @foreach($latestVideos as $v)
-                        <li class="gs-row">
-                            <div class="gs-row-main">
-                                <div class="gs-row-title">
-                                    {{ $v->title ?? $v->judul ?? 'Video pembelajaran' }}
-                                </div>
-                                <div class="gs-row-sub">
-                                    Ditambahkan {{ $fmt($v->created_at) }}
-                                </div>
-                            </div>
-
-                            @if(! empty($v->url))
-                                <a href="{{ $v->url }}" target="_blank" rel="noopener"
-                                   class="btn btn-secondary btn-sm">
-                                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                                    Buka
-                                </a>
-                            @endif
                         </li>
                     @endforeach
                 </ul>
