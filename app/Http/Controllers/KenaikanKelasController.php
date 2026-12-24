@@ -12,6 +12,12 @@ use Illuminate\Support\Facades\DB;
 
 class KenaikanKelasController extends Controller
 {
+    /**
+     * true  = untuk UJI COBA: siswa yang baru naik bisa langsung dinaikkan lagi.
+     * false = dipakai sungguhan: harus menunggu tahun ajaran berikutnya.
+     */
+    private const MODE_UJI = true;
+
     public function index(Request $request)
     {
         $kelasSaya = self::kelasWali($request->user());
@@ -21,37 +27,39 @@ class KenaikanKelasController extends Controller
         $tahun = $this->tahunAjaran();
 
         $siswa = $kelas->students()->orderBy('name')->get();
-        $sudah = DB::table('kenaikan_kelas')->where('tahun_ajaran', $tahun)
-            ->whereIn('student_id', $siswa->pluck('id'))->get()->keyBy('student_id');
+        $terakhir = $this->catatanTerakhir($siswa->pluck('id'));
 
-        [$diproses, $belum] = $siswa->partition(fn ($s) => $sudah->has($s->id));
+        $siswa->each(function ($s) use ($terakhir, $tahun) {
+            $r = $terakhir->get($s->id);
 
-        // Siswa yang sudah dinaikkan dari kelas ini (semua tahun, dipisah di view)
-        $sudahNaik = DB::table('kenaikan_kelas as k')
+            $s->kunci = $this->terkunci($r, $tahun);
+            $s->bisaBatal = $r && $r->status === 'tinggal' && $r->tahun_ajaran >= $tahun;
+
+            $s->ket = match (true) {
+                ! $r => 'Menunggu',
+                $r->status === 'tinggal' => 'Tinggal kelas',
+                $r->tahun_ajaran >= $tahun => 'Baru naik',
+                default => 'Menunggu',
+            };
+        });
+
+        // Riwayat: yang sudah naik, dan tinggal kelas dari tahun-tahun lalu
+        $riwayat = DB::table('kenaikan_kelas as k')
             ->join('students as s', 's.id', '=', 'k.student_id')
             ->join('classrooms as c', 'c.id', '=', 'k.ke_classroom_id')
             ->where('k.dari_classroom_id', $kelas->id)
-            ->where('k.status', 'naik')
+            ->where(fn ($q) => $q->where('k.status', 'naik')
+                ->orWhere('k.tahun_ajaran', '<', $tahun))
             ->orderByDesc('k.tahun_ajaran')
-            ->orderBy('c.name')
             ->orderBy('s.name')
-            ->get([
-                's.name as siswa',
-                'c.name as kelas',
-                'k.tahun_ajaran',
-            ]);
-
-        $tujuan = $this->kelasTujuan($kelas);
+            ->get(['s.name as siswa', 'c.name as kelas', 'k.status', 'k.tahun_ajaran']);
 
         return view('kenaikan.index', [
             'kelasSaya' => $kelasSaya,
             'kelas'     => $kelas,
-            'tujuan'    => $tujuan,
-            'saran'     => $this->idDisarankan($kelas, $tujuan),
-            'belum'     => $belum,
-            'diproses'  => $diproses,
-            'sudah'     => $sudah,
-            'sudahNaik' => $sudahNaik,
+            'tujuan'    => $this->kelasTujuan($kelas),
+            'siswa'     => $siswa,
+            'riwayat'   => $riwayat->groupBy('tahun_ajaran'),
             'tahun'     => $tahun,
         ]);
     }
@@ -73,16 +81,17 @@ class KenaikanKelasController extends Controller
         $kelas = self::kelasWali($request->user())->firstWhere('id', (int) $data['kelas_id']);
         abort_unless($kelas, 403);
 
-        $aksi  = $data['aksi'];
-        $tahun = $this->tahunAjaran();
+        $aksi    = $data['aksi'];
+        $tahun   = $this->tahunAjaran();
         $kembali = redirect()->route('kenaikan.index', ['kelas' => $kelas->id]);
 
-        // Batalkan status tinggal kelas: siswa kembali ke daftar menunggu
         if ($aksi === 'batal') {
-            DB::table('kenaikan_kelas')->where('tahun_ajaran', $tahun)
+            DB::table('kenaikan_kelas')
+                ->where('tahun_ajaran', '>=', $tahun)
                 ->where('dari_classroom_id', $kelas->id)
                 ->where('status', 'tinggal')
-                ->whereIn('student_id', $data['pilih'])->delete();
+                ->whereIn('student_id', $data['pilih'])
+                ->delete();
 
             return $kembali->with('success', 'Status tinggal kelas dibatalkan.');
         }
@@ -91,36 +100,41 @@ class KenaikanKelasController extends Controller
 
         if ($aksi === 'naik') {
             $tujuan = $this->kelasTujuan($kelas)->firstWhere('id', (int) $data['tujuan_id']);
-            abort_unless($tujuan, 422, 'Kelas tujuan tidak valid.');
+            abort_unless($tujuan, 422, 'Kelas tujuan harus satu tingkat di atasnya.');
         }
 
-        // Hanya siswa yang dicentang yang diproses; sisanya tetap menunggu
         $jumlah = DB::transaction(function () use ($data, $aksi, $kelas, $tujuan, $tahun, $request) {
             $ids = Student::where('classroom_id', $kelas->id)
                 ->whereIn('id', $data['pilih'])
                 ->lockForUpdate()->pluck('id');
 
-            $terkunci = DB::table('kenaikan_kelas')->where('tahun_ajaran', $tahun)
-                ->whereIn('student_id', $ids)->pluck('student_id');
+            $terakhir = $this->catatanTerakhir($ids);
 
-            $ids = $ids->diff($terkunci);
+            $ids = $ids->reject(fn ($id) => $this->terkunci($terakhir->get($id), $tahun));
+
+            $baris = $ids->map(function ($id) use ($terakhir, $tahun, $kelas, $tujuan, $aksi, $request) {
+                $r = $terakhir->get($id);
+
+                return [
+                    'student_id'        => $id,
+                    'dari_classroom_id' => $kelas->id,
+                    'ke_classroom_id'   => $tujuan->id,
+                    // Satu siswa hanya punya satu keputusan per tahun ajaran
+                    'tahun_ajaran'      => $r ? max($tahun, $this->tahunBerikut($r->tahun_ajaran)) : $tahun,
+                    'status'            => $aksi,
+                    'diproses_oleh'     => $request->user()->id,
+                    'created_at'        => now(),
+                    'updated_at'        => now(),
+                ];
+            })->values()->all();
 
             if ($aksi === 'naik') {
                 Student::whereIn('id', $ids)->update(['classroom_id' => $tujuan->id]);
             }
 
-            DB::table('kenaikan_kelas')->insert($ids->map(fn ($id) => [
-                'student_id'        => $id,
-                'dari_classroom_id' => $kelas->id,
-                'ke_classroom_id'   => $tujuan->id,
-                'tahun_ajaran'      => $tahun,
-                'status'            => $aksi,
-                'diproses_oleh'     => $request->user()->id,
-                'created_at'        => now(),
-                'updated_at'        => now(),
-            ])->values()->all());
+            DB::table('kenaikan_kelas')->insert($baris);
 
-            return $ids->count();
+            return count($baris);
         });
 
         return $kembali->with('success', $aksi === 'naik'
@@ -140,35 +154,54 @@ class KenaikanKelasController extends Controller
             ->filter(function ($k) use ($user, $guru) {
                 $t = $k->homeroomAssignment?->teacher;
 
-                // relasi teacher bisa menunjuk ke model Guru atau User
                 return $t && $t->id === ($t instanceof Guru ? $guru->id : $user->id);
             })->values();
     }
 
-    /** Semua kelas di Data Kelas, kecuali kelas asal. */
-    private function kelasTujuan(Classroom $asal): Collection
+    /** Keputusan kenaikan terbaru tiap siswa. */
+    private function catatanTerakhir(Collection $ids): Collection
     {
-        return Classroom::with('homeroomAssignment.teacher')
-            ->whereKeyNot($asal->id)
+        return DB::table('kenaikan_kelas')
+            ->whereIn('student_id', $ids)
+            ->orderBy('tahun_ajaran')
+            ->orderBy('id')
             ->get()
-            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
+            ->keyBy('student_id'); // yang terakhir menimpa yang lama
     }
 
-    /** ID kelas satu tingkat di atasnya, ditampilkan paling atas. */
-    private function idDisarankan(Classroom $asal, Collection $tujuan): array
+    /** Sudah diputuskan untuk tahun ajaran ini? */
+    private function terkunci(?object $r, string $tahun): bool
+    {
+        if (! $r || $r->tahun_ajaran < $tahun) {
+            return false;
+        }
+
+        return ! (self::MODE_UJI && $r->status === 'naik');
+    }
+
+    /** Hanya kelas satu tingkat di atas kelas asal. */
+    private function kelasTujuan(Classroom $asal): Collection
     {
         $tingkat = NamaKelas::tingkat($asal->name);
 
         if ($tingkat === null) {
-            return [];
+            return collect();
         }
 
-        return $tujuan->filter(fn ($k) => NamaKelas::tingkat($k->name) === $tingkat + 1)
-            ->pluck('id')->all();
+        return Classroom::with('homeroomAssignment.teacher')
+            ->get()
+            ->filter(fn ($k) => NamaKelas::tingkat($k->name) === $tingkat + 1)
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
     }
 
-    /** Tahun ajaran yang sedang diakhiri / berjalan. */
+    private function tahunBerikut(string $tahun): string
+    {
+        $y = (int) substr($tahun, 0, 4) + 1;
+
+        return $y.'/'.($y + 1);
+    }
+
     private function tahunAjaran(): string
     {
         $y = now()->month >= 9 ? now()->year : now()->year - 1;
