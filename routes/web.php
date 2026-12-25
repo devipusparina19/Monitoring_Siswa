@@ -12,6 +12,7 @@ use App\Http\Controllers\KenaikanKelasController;
 use App\Http\Controllers\OrangTuaController;
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RekapController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherStudentController;
@@ -63,6 +64,9 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:admin')->group(function () {
+
+        // REKAPAN PENILAIAN
+        Route::get('/rekap', [RekapController::class, 'index'])->name('rekap.index');
 
         Route::resource('users', UserController::class);
         Route::resource('gurus', GuruController::class);

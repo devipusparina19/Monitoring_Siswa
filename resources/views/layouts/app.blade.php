@@ -660,6 +660,15 @@
         }
         array_splice($menu, 1, 0, [['label' => 'Anak Saya', 'items' => $childItems]]);
     }
+
+    if ($role === 'admin') {
+        $menu[] = ['label' => 'Rekapan', 'items' => [[
+            'href'   => route('rekap.index'),
+            'active' => request()->routeIs('rekap.*'),
+            'icon'   => 'bi-clipboard-data-fill',
+            'label'  => 'Rekapan Penilaian',
+        ]]];
+    }
 @endphp
 
 <div class="nav-progress" id="navProgress" aria-hidden="true"></div>
@@ -773,13 +782,13 @@
 
                     <h1>@yield('title', 'Dashboard')</h1>
 
-                    <p>
-                        @hasSection('subtitle')
-                            @yield('subtitle')
-                        @else
-                            Sistem Informasi Monitoring Perkembangan Belajar Siswa
-                        @endif
-                    </p>
+                        <p>
+                            @hasSection('subtitle')
+                                @yield('subtitle')
+                            @else
+                                Sistem Informasi Monitoring Perkembangan Belajar Siswa
+                            @endif
+                        </p>
 
                 </div>
 
